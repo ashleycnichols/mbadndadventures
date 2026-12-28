@@ -938,3 +938,39 @@ const WEAPONS = [
   { id:'longbow', name:'Longbow', dmg:'1d8', type:'Piercing', weight:'Martial', range:'Ranged' },
 ];
 
+
+// Body armour (PHB). type light: + full DEX; medium: + DEX up to 2; heavy: no DEX.
+// str: heavy armour below this Strength costs 10 ft of speed. stealth: disadvantage on Stealth.
+const ARMOR = [
+  { id:'padded', name:'Padded', type:'light', ac:11, stealth:true },
+  { id:'leather', name:'Leather', type:'light', ac:11 },
+  { id:'studded-leather', name:'Studded leather', type:'light', ac:12 },
+  { id:'hide', name:'Hide', type:'medium', ac:12 },
+  { id:'chain-shirt', name:'Chain shirt', type:'medium', ac:13 },
+  { id:'scale-mail', name:'Scale mail', type:'medium', ac:14, stealth:true },
+  { id:'breastplate', name:'Breastplate', type:'medium', ac:14 },
+  { id:'half-plate', name:'Half plate', type:'medium', ac:15, stealth:true },
+  { id:'ring-mail', name:'Ring mail', type:'heavy', ac:14, stealth:true },
+  { id:'chain-mail', name:'Chain mail', type:'heavy', ac:16, str:13, stealth:true },
+  { id:'splint', name:'Splint', type:'heavy', ac:17, str:15, stealth:true },
+  { id:'plate', name:'Plate', type:'heavy', ac:18, str:15, stealth:true },
+];
+ARMOR.forEach(a => { a.dexCap = a.type === 'light' ? null : a.type === 'medium' ? 2 : 0; });
+
+// Fighting styles (PHB). auto: the app adds it to the numbers by itself.
+// Situational ones show up as chips on the combat cards instead.
+const FIGHTING_STYLES = [
+  { id:'archery', name:'Archery', auto:true, text:'+2 to attack rolls with ranged weapons. Added for you.' },
+  { id:'defense', name:'Defense', auto:true, text:'+1 AC while you wear armour. Added for you.' },
+  { id:'dueling', name:'Dueling', text:'+2 damage with a one-handed melee weapon when you hold no other weapon. Tap it on the card when it applies.' },
+  { id:'great-weapon', name:'Great Weapon Fighting', text:'Reroll 1s and 2s on the damage dice of a two-handed (or two-handed versatile) melee weapon. Shown on the card.' },
+  { id:'protection', name:'Protection', text:'With a shield: use your reaction to give an attack against an ally within 5 ft disadvantage. A card in battle.' },
+  { id:'two-weapon', name:'Two-Weapon Fighting', auto:true, text:'Add your ability modifier to the damage of the off-hand attack. Added for you.' },
+];
+// Who gets a style, from what level, and which ones they may pick
+const FIGHTING_STYLE_CLASSES = {
+  fighter: { level:1, styles:['archery','defense','dueling','great-weapon','protection','two-weapon'] },
+  paladin: { level:2, styles:['defense','dueling','great-weapon','protection'] },
+  ranger: { level:2, styles:['archery','defense','dueling','two-weapon'] },
+  'blood-hunter': { level:2, styles:['archery','dueling','great-weapon','two-weapon'] },
+};

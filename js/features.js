@@ -44,15 +44,16 @@ function subSpellIds(c, upTo) {
 // Spells the specialty gives for free: always prepared or always known, not counted
 function grantedSpells(c) {
   const s = activeSub(c);
-  if (!s) return [];
-  const ids = [...(s.cantrips || [])];
-  if (s.spellMode !== 'expanded') ids.push(...subSpellIds(c));
+  const ids = s ? [...(s.cantrips || [])] : [];
+  if (s && s.spellMode !== 'expanded') ids.push(...subSpellIds(c));
+  if (typeof choiceSpells === 'function') ids.push(...choiceSpells(c));   // Tome / High Elf cantrips, Lore secrets (js/choices.js)
   return [...new Set(ids)].filter(id => SPELLS.some(x => x.id === id));
 }
 function allSpellIds(c) { return [...new Set([...(c?.spells || []), ...grantedSpells(c)])]; }
 function isGrantedSpell(c, id) { return grantedSpells(c).includes(id); }
 function grantedLabel(c) {
   const s = activeSub(c);
+  if (!s) return 'From your choices (does not count against your spells)';
   return s?.spellMode === 'known' ? `Always known (${c.subclass})` : `Always prepared (${c.subclass})`;
 }
 
@@ -89,20 +90,23 @@ function classSpeedBonus(c) {
   if (c?.class === 'barbarian' && l >= 5) b += 10;
   if (c?.class === 'monk' && l >= 2) b += l >= 18 ? 30 : l >= 14 ? 25 : l >= 10 ? 20 : l >= 6 ? 15 : 10;
   if (c?.bladesong && activeSub(c)?.bladesong) b += 10;
+  if (typeof hasFeat === 'function' && hasFeat(c, 'mobile')) b += 10;   // Mobile feat
   return b;
 }
 function subInitBonus(c) {
   const s = activeSub(c);
-  return s?.init ? abilityMod(c, s.init) : 0;
+  return (s?.init ? abilityMod(c, s.init) : 0) + (typeof hasFeat === 'function' && hasFeat(c, 'alert') ? 5 : 0);   // Alert feat
 }
 function extraSaveProf(c, ab) {
   const l = c?.level || 1;
   if (c?.class === 'monk' && l >= 14) return true;                 // Diamond Soul
   if (c?.class === 'rogue' && l >= 15 && ab === 'wis') return true; // Slippery Mind
+  if (typeof hasFeat === 'function' && hasFeat(c, 'resilient') && featAbility(c, 'resilient') === ab) return true;   // Resilient feat
   return (activeSub(c)?.saves || []).some(([lv, a]) => a === ab && l >= lv);
 }
 function auraBonus(c) { return c?.class === 'paladin' && c.level >= 6 ? Math.max(1, abilityMod(c, 'cha')) : 0; }
-function subSkills(c) { return activeSub(c)?.skills || []; }
+// Skills that are always on: the specialty's, plus skill picks from choices (Half-Elf, Lore, Beguiling Influence...)
+function subSkills(c) { return [...(activeSub(c)?.skills || []), ...(typeof choiceSkills === 'function' ? choiceSkills(c) : [])]; }
 function canExpertise(c) {
   return (c?.class === 'rogue') || (c?.class === 'bard' && c.level >= 3) || c?.subclass === 'Knowledge Domain';
 }
@@ -250,6 +254,8 @@ function featureList(c, upTo, from) {
   (s?.features || []).forEach(([lvl, name, text, tag]) => {
     if (lvl >= lo && lvl <= hi) out.push({ lvl, name, text: featureText(c, text), tag, src: c.subclass });
   });
+  // What the player chose (invocations, maneuvers, feats...): on the sheet and as battle cards, not in level-up's "new" list
+  if (from === undefined && upTo === undefined && typeof choiceFeatures === 'function') out.push(...choiceFeatures(c));
   return out.sort((a, b) => a.lvl - b.lvl);
 }
 function featureTagHTML(tag) {
@@ -268,6 +274,7 @@ function featuresBlock(c) {
       <span style="color:var(--green-health);font-style:normal">✓ Included</span> means the sheet already counts it.
       <span style="color:var(--gold-text);font-style:normal">◉ Counter</span> means it has a tracker under Class Resources.</div>
     ${needSub ? `<div style="font-size:0.85rem;color:var(--amber);margin-bottom:0.5rem">Choose your ${SUBCLASS_LABEL[c.class] || 'specialty'} at the top of the sheet to see its features.</div>` : ''}
+    ${typeof choicesBlockHTML === 'function' ? choicesBlockHTML(c) : ''}
     ${list.map(f => `<details class="feat" style="border-bottom:1px solid var(--border);padding:0.3rem 0">
       <summary style="cursor:pointer;display:flex;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;align-items:baseline;list-style:none">
         <span><strong style="font-size:0.92rem">${esc(f.name)}</strong> <span style="font-size:0.72rem;color:var(--text-muted)">Lv ${f.lvl}${f.src !== CLASSES.find(x => x.id === c.class)?.name ? ' · ' + esc(f.src) : ''}</span></span>
@@ -301,7 +308,9 @@ function subOptionNames(sub) {
   return !ch ? [] : Array.isArray(ch) ? ch : Object.keys(ch);
 }
 function subclassPickerHTML(c) {
-  if (!SUBCLASSES[c.class] || c.level < (SUBCLASS_LEVEL[c.class] || 3)) return '';
+  // Owed choices (invocations, pact boon, racial picks...) show as a button under the class line
+  const owed = typeof choicesBannerHTML === 'function' ? choicesBannerHTML(c) : '';
+  if (!SUBCLASSES[c.class] || c.level < (SUBCLASS_LEVEL[c.class] || 3)) return owed ? `<div>${owed}</div>` : '';
   const sel = 'padding:0.25rem 0.4rem;border:1px solid var(--border);background:var(--parchment);border-radius:2px;font-family:var(--font-ui);font-size:0.75rem;color:var(--text-main);max-width:100%';
   const opts = c.subclass ? subOptionNames(c.subclass) : [];
   const optLabel = SUBCLASS_INFO[c.subclass]?.options?.label;
@@ -315,5 +324,5 @@ function subclassPickerHTML(c) {
       <option value="">${optLabel}…</option>
       ${opts.map(o => `<option value="${o}" ${c.subclassOption === o ? 'selected' : ''}>${o}</option>`).join('')}
     </select>` : ''}
-  </div>`;
+  </div>${owed ? `<div>${owed}</div>` : ''}`;
 }

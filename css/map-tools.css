@@ -1,0 +1,124 @@
+/* map-tools.css: the live map (js/map.js MapView). See docs/rework/CONTRACT.md */
+
+/* The stage holds the canvas, token popup, tools and hint. It fills whatever it is mounted in. */
+.mv-stage {
+  position: absolute; inset: 0;
+  overflow: hidden;
+  font-family: var(--f-body);
+  color: var(--c-text);
+  background: var(--c-inset);
+}
+.mv-stage #map-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+/* Mounted on the table: frameless, the edges dissolve into the room */
+.mv-stage.mv-mounted { border-radius: var(--r-lg); background: transparent; }
+.mv-stage.mv-mounted #map-canvas {
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 6%, #000 94%, transparent 100%), linear-gradient(to bottom, transparent 0, #000 7%, #000 93%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to right, transparent 0, #000 6%, #000 94%, transparent 100%), linear-gradient(to bottom, transparent 0, #000 7%, #000 93%, transparent 100%);
+  mask-composite: intersect;
+}
+
+/* Tools: small pill groups, top right */
+.mv-tools {
+  position: absolute; top: 14px; right: 16px; z-index: 6;
+  display: flex; flex-direction: column; align-items: flex-end; gap: 6px;
+  pointer-events: none;
+}
+/* In the old Battle Map panel the zoom box sits top right, so the tools go left */
+.mv-stage.mv-home .mv-tools { right: auto; left: 12px; align-items: flex-start; }
+.mv-group {
+  display: flex; align-items: center; gap: 2px; padding: 4px;
+  border-radius: var(--r-pill);
+  background: rgba(10,7,5,.78);
+  box-shadow: inset 0 0 0 1px var(--c-line), 0 4px 14px rgba(0,0,0,.45);
+  pointer-events: auto;
+}
+.mv-btn {
+  height: 30px; padding: 0 12px;
+  display: inline-flex; align-items: center; gap: 6px;
+  border: 0; border-radius: var(--r-pill);
+  background: transparent; color: var(--c-text);
+  font: 500 var(--fs-sm)/1 var(--f-body);
+  cursor: pointer; white-space: nowrap;
+}
+.mv-btn:hover { background: rgba(255,240,210,.08); }
+.mv-btn.on, .mv-btn[aria-pressed="true"] { background: rgba(200,168,119,.2); box-shadow: inset 0 0 0 1px var(--c-line-2); }
+.mv-btn:focus-visible { outline: 2px solid var(--c-bronze-hi); outline-offset: 1px; }
+.mv-btn svg { width: 15px; height: 15px; stroke: var(--c-bronze-hi); fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.mv-fog { background: rgba(10,7,5,.7); }
+.mv-fogswitch { margin-left: 4px; box-shadow: inset 0 0 0 1px var(--c-line); }
+.mv-fogswitch.lit { color: var(--c-text); }
+.mv-fogswitch:not(.lit) { color: var(--c-muted); }
+
+/* Spell area picker, under the tools */
+.mv-pop {
+  position: absolute; top: 58px; right: 16px; z-index: 7;
+  width: 300px; padding: 12px 14px 12px;
+  border-radius: var(--r-md);
+  background: linear-gradient(180deg, var(--c-surface-2), var(--c-surface));
+  box-shadow: inset 0 0 0 1px var(--c-line-2), var(--shadow-1);
+}
+.mv-stage.mv-home .mv-pop { right: auto; left: 12px; }
+.mv-stage.mv-home:has(.mv-fog) .mv-pop, .mv-stage.mv-mounted:has(.mv-fog) .mv-pop { top: 100px; }
+.mv-pop[hidden] { display: none; }
+.mv-pop-title { font-size: var(--fs-md); font-weight: 600; font-variant: small-caps; letter-spacing: .04em; color: var(--c-bronze-hi); margin-bottom: 6px; }
+.mv-shapes { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.mv-shapes .mv-btn { justify-content: flex-start; box-shadow: inset 0 0 0 1px var(--c-line); border-radius: var(--r-sm); height: 34px; }
+.mv-size { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: var(--fs-sm); color: var(--c-muted); }
+.mv-size input {
+  width: 72px; height: 30px; padding: 0 8px;
+  border: 0; border-radius: var(--r-sm);
+  background: var(--c-surface-3); color: var(--c-text);
+  box-shadow: inset 0 0 0 1px var(--c-line-2);
+  font: var(--fs-md) var(--f-body);
+}
+.mv-size input:focus-visible { outline: 2px solid var(--c-bronze-hi); }
+.mv-pop-note { margin-top: 6px; font-size: var(--fs-xs); color: var(--c-muted); line-height: 1.3; }
+.mv-link {
+  margin-top: 8px; padding: 0; border: 0; background: none; cursor: pointer;
+  font: var(--fs-sm) var(--f-body); color: var(--c-bronze-hi); text-decoration: underline; text-underline-offset: 3px;
+}
+.mv-link:focus-visible { outline: 2px solid var(--c-bronze-hi); }
+
+/* Zoom: bottom right, only when mounted on the table (the old panel has its own) */
+.mv-zoom {
+  position: absolute; right: 16px; bottom: 14px; z-index: 6;
+  display: flex; gap: 2px; padding: 3px;
+  border-radius: var(--r-pill); background: rgba(10,7,5,.7);
+  box-shadow: inset 0 0 0 1px var(--c-line);
+}
+.mv-zoom .mv-btn { height: 28px; padding: 0 10px; font-size: var(--fs-md); }
+.mv-stage.mv-home .mv-zoom { display: none; }
+
+/* Hint along the bottom */
+.mv-hint {
+  position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 5;
+  max-width: calc(100% - 220px);
+  padding: 3px 14px; border-radius: var(--r-pill);
+  background: rgba(10,7,5,.62);
+  font-size: var(--fs-xs); color: var(--c-muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  pointer-events: none;
+}
+.mv-hint:empty { display: none; }
+.mv-hint.flash { color: var(--c-text); box-shadow: inset 0 0 0 1px var(--c-line-2); }
+
+/* Token popup (name, class, HP for characters only) */
+.mv-stage .token-popup {
+  position: absolute; z-index: 8; pointer-events: none;
+  min-width: 170px; padding: 9px 13px;
+  border: 0; border-radius: var(--r-md);
+  background: rgba(20,15,11,.94);
+  box-shadow: inset 0 0 0 1px var(--c-line-2), var(--shadow-1);
+  color: var(--c-text); font-family: var(--f-body);
+}
+.mv-stage .token-popup.hidden { display: none; }
+.mv-stage .token-popup-name { font-family: var(--f-body); font-size: var(--fs-md); font-weight: 600; margin: 0; }
+.mv-stage .token-popup-meta { font-size: var(--fs-xs); color: var(--c-muted); font-style: normal; }
+.mv-stage .token-popup-hp { margin-top: 5px; font-size: var(--fs-sm); }
+.mv-stage .token-popup-bar { height: 6px; border-radius: 3px; background: var(--c-hp-lo); margin-top: 4px; overflow: hidden; }
+.mv-stage .token-popup-fill { height: 100%; border-radius: 3px; background: linear-gradient(180deg, var(--c-hp-hi), var(--c-hp)); }
+
+/* Old Battle Map panel: the viewport loses its gold frame */
+#map-viewport { border: 0; border-radius: var(--r-md); background: var(--c-inset); box-shadow: inset 0 0 0 1px var(--c-line); }

@@ -85,10 +85,10 @@ function renderSheet(c) {
 
   // Derived stats
   const profBonus = Math.ceil(c.level / 4) + 1;
-  const getMod = s => Math.floor(((c.stats[s]||10) - 10) / 2);
+  const getMod = s => abilityMod(c, s);   // includes magic items (Gauntlets of Ogre Power...)
   const spellMod = cls?.statHp ? getMod(cls.statHp) : 0;
-  const spellDC = 8 + profBonus + spellMod;
-  const spellAtk = profBonus + spellMod;
+  const spellDC = 8 + profBonus + spellMod + (window.Items ? Items.spellBonus(c, 'dc') : 0);
+  const spellAtk = profBonus + spellMod + (window.Items ? Items.spellBonus(c, 'attack') : 0);
   const initMod = initiativeBonus(c);
   const passivePerc = passivePerception(c);
 
@@ -100,7 +100,7 @@ function renderSheet(c) {
   const spellObjs = allSpellIds(c).map(id => SPELLS.find(s => s.id === id)).filter(Boolean);
   const granted = grantedSpells(c);
   const star = id => granted.includes(id) ? ` <span title="${esc(grantedLabel(c))}" style="color:var(--gold-text);font-size:0.75rem">★</span>` : '';
-  const weaponObjs = c.weapons.map(id => WEAPONS.find(w => w.id === id)).filter(Boolean);
+  const weaponObjs = c.weapons.map(sheetWeapon).filter(Boolean);
   const cantrips = spellObjs.filter(s => s.level === 0);
   const leveledSpells = spellObjs.filter(s => s.level > 0);
 
@@ -140,7 +140,7 @@ function renderSheet(c) {
     <!-- QUICK STATS BAR -->
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:0.5rem;margin-bottom:1rem">
       ${[
-        ['AC', ac, `editAC('${c.id}')`, c.acOverride !== undefined ? 'Set by hand. Click to change' : 'Class default. Click to set your actual AC'],
+        ['AC', ac, `editAC('${c.id}')`, c.acOverride !== undefined ? 'Set by hand. Click to change' : esc(acExplain(c)) + (acBreakdown(c).source === 'guess' ? '. A guess: pick your armour in Gear' : '') + '. Click to type it instead'],
         ['Proficiency','+'+profBonus],
         ['Initiative',(initMod>=0?'+':'')+initMod],
         ['Passive Perc.',passivePerc],
@@ -210,11 +210,11 @@ function renderSheet(c) {
           <div style="font-family:var(--font-ui);font-size:0.7rem;text-transform:uppercase;letter-spacing:0.1em;color:var(--text-muted);margin-bottom:0.5rem">Ability Scores</div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.4rem">
             ${stats.map(s => {
-              const val = c.stats[s]||10;
+              const val = abilityScore(c, s), itemNote = window.Items ? Items.scoreNote(c, s) : '';
               const mod = getMod(s);
               return `<div style="background:var(--parchment);border:1px solid var(--parchment-deeper);border-radius:2px;padding:0.4rem 0.5rem;display:flex;justify-content:space-between;align-items:center">
                 <span style="font-family:var(--font-ui);font-size:0.7rem;color:var(--text-muted)">${shortLabels[s]}</span>
-                <span style="font-size:0.9rem;font-weight:600">${val}</span>
+                <span style="font-size:0.9rem;font-weight:600"${itemNote ? ` title="${esc(itemNote)}"` : ''}>${val}${itemNote ? '*' : ''}</span>
                 <span style="font-family:var(--font-ui);font-size:0.8rem;color:var(--gold-text)">${mod>=0?'+':''}${mod}</span>
               </div>`;
             }).join('')}
@@ -271,7 +271,7 @@ function renderSheet(c) {
               const prof = isSkillProficient(c, sk.name);
               const expert = hasExpertise(c, sk.name);
               const fromBg = fixedSkills(c).includes(sk.name);
-              const src = backgroundSkills(c).includes(sk.name) ? 'Proficient from background' : raceSkills(c).includes(sk.name) ? 'Proficient from race' : subSkills(c).includes(sk.name) ? 'Proficient from ' + c.subclass : prof ? 'Proficient' : '';
+              const src = backgroundSkills(c).includes(sk.name) ? 'Proficient from background' : raceSkills(c).includes(sk.name) ? 'Proficient from race' : subSkills(c).includes(sk.name) ? 'Proficient from ' + ((typeof choiceSkills === 'function' && choiceSkills(c).includes(sk.name)) || !c.subclass ? 'your choices' : c.subclass) : prof ? 'Proficient' : '';
               const tip = expert ? 'Expertise (double proficiency). Click to remove' : canExpertise(c) && prof ? src + '. Click to mark Expertise' : fromBg ? src : prof ? 'Proficient. Click to remove' : 'Click to mark proficient';
               return `<div onclick="toggleSkillProf('${c.id}','${sk.name}')" title="${tip}" style="display:flex;justify-content:space-between;align-items:center;font-size:0.82rem;padding:0.1rem 0.25rem;cursor:${fromBg && !canExpertise(c) ? 'default' : 'pointer'}">
                 <span style="color:var(--text-main)"><span style="color:${prof ? 'var(--gold)' : 'var(--border)'}">${expert ? '◉' : prof ? '●' : '○'}</span> ${sk.name} <span style="color:var(--text-muted);font-size:0.72rem">(${shortLabels[sk.ab]})</span></span>
@@ -281,23 +281,33 @@ function renderSheet(c) {
           </div>
         </div>
 
+        <!-- GEAR: armour, shield, magic items, fighting style. AC and attacks follow it -->
+        ${gearBlockHTML(c)}
+
+        <!-- MAGIC ITEMS (js/items.js): equip, attune, add; the bag -->
+        ${window.Items ? Items.blockHTML(c) : ''}
+
         <!-- WEAPONS / ATTACKS -->
         ${weaponObjs.length ? `
         <div style="background:var(--parchment-dark);border:1px solid var(--border);border-radius:2px;padding:1rem">
           <div style="font-family:var(--font-ui);font-size:0.7rem;text-transform:uppercase;letter-spacing:0.1em;color:var(--text-muted);margin-bottom:0.5rem">Weapons & Attacks</div>
-          <div style="display:grid;grid-template-columns:1fr auto auto auto;gap:0.25rem 0.75rem;align-items:center">
+          <div style="display:grid;grid-template-columns:1fr auto auto auto auto;gap:0.25rem 0.75rem;align-items:center">
             <div style="font-size:0.7rem;color:var(--text-muted);font-family:var(--font-ui)">Name</div>
             <div style="font-size:0.7rem;color:var(--text-muted);font-family:var(--font-ui)">Atk</div>
             <div style="font-size:0.7rem;color:var(--text-muted);font-family:var(--font-ui)">Dmg</div>
             <div style="font-size:0.7rem;color:var(--text-muted);font-family:var(--font-ui)">Type</div>
-            ${weaponObjs.map(w => {
+            <div style="font-size:0.7rem;color:var(--text-muted);font-family:var(--font-ui)" title="Magic weapon: adds to attack and damage">Magic</div>
+            ${weaponObjs.filter((w, i, all) => all.indexOf(w) === i).map(w => {
               const wa = weaponAttack(c, w);
+              const tip = [wa.magic ? fmtMod(wa.magic) + ' magic weapon' : '', wa.archery ? 'Archery +2 to hit' : ''].filter(Boolean).join(', ');
               return `<div style="font-family:var(--font-ui);font-size:0.85rem">${w.name}${wa.proficient ? '' : ' <span title="Not proficient: no proficiency bonus" style="color:var(--blood)">⚠</span>'}${wa.crit < 20 ? ` <span style="font-size:0.72rem;color:var(--gold-text)" title="Critical hit range">crit ${wa.crit}–20</span>` : ''}</div>
-                <div style="font-family:var(--font-ui);font-size:0.85rem;color:var(--gold-text)">${fmtMod(wa.atk)}</div>
-                <div style="font-family:var(--font-ui);font-size:0.85rem;color:var(--blood)">${wa.dmg}</div>
-                <div style="font-size:0.78rem;color:var(--text-muted);font-style:italic">${w.type}</div>`;
+                <div style="font-family:var(--font-ui);font-size:0.85rem;color:var(--gold-text)"${tip ? ` title="Includes ${tip}"` : ''}>${fmtMod(wa.atk)}</div>
+                <div style="font-family:var(--font-ui);font-size:0.85rem;color:var(--blood)">${wa.dmg}${wa.extra ? ' + ' + esc(wa.extra) : ''}</div>
+                <div style="font-size:0.78rem;color:var(--text-muted);font-style:italic">${w.type}</div>
+                <select aria-label="Magic bonus for ${esc(w.name)}" onchange="setWeaponBonus('${c.id}','${w.id}',this.value)" style="${GEAR_SEL}">${gearPlusOptions(wa.magic)}</select>`;
             }).join('')}
           </div>
+          ${hasFightingStyle(c, 'dueling') || hasFightingStyle(c, 'great-weapon') ? `<div style="font-size:var(--fs-xs);color:var(--text-muted);font-style:italic;margin-top:0.4rem">${hasFightingStyle(c, 'dueling') ? 'Dueling (+2 damage with one one-handed weapon) is not in these numbers: tap it on the card in battle. ' : ''}${hasFightingStyle(c, 'great-weapon') ? 'Great Weapon Fighting: reroll 1s and 2s on two-handed damage dice.' : ''}</div>` : ''}
         </div>` : ''}
 
         <!-- SPELL SLOTS -->
@@ -358,7 +368,7 @@ function renderSheet(c) {
 
         <!-- INVENTORY -->
         <div style="background:var(--parchment-dark);border:1px solid var(--border);border-radius:2px;padding:1rem">
-          <div style="font-family:var(--font-ui);font-size:0.7rem;text-transform:uppercase;letter-spacing:0.1em;color:var(--text-muted);margin-bottom:0.4rem">Inventory & Equipment</div>
+          <div style="font-family:var(--font-ui);font-size:0.7rem;text-transform:uppercase;letter-spacing:0.1em;color:var(--text-muted);margin-bottom:0.4rem;display:flex;justify-content:space-between;align-items:center;gap:0.5rem">Inventory & Equipment${window.Items ? `<button type="button" class="btn-secondary btn-sm" style="text-transform:none;letter-spacing:0" onclick="Items.openBag('${c.id}')">Open bag · ${esc(Items.bagSummary(c))}</button>` : ''}</div>
           <textarea id="inventory-text-${c.id}" style="width:100%;min-height:120px;background:var(--input-bg);border:1px solid var(--parchment-deeper);border-radius:2px;padding:0.5rem;font-family:var(--font-ui);font-size:0.9rem;color:var(--text-main);resize:vertical;line-height:1.5" onblur="saveInventory('${c.id}',this.value)">${esc(c.inventory)}</textarea>
           <div style="display:flex;justify-content:space-between;align-items:center;margin-top:0.35rem">
             <span id="inventory-save-status-${c.id}" style="font-size:0.72rem;color:var(--text-muted);font-style:italic"></span>
@@ -378,6 +388,90 @@ function renderSheet(c) {
   </div>`;
 }
 
+
+// ---- Gear block: armour, shield, magic bonuses, other AC items, fighting style ----
+const GEAR_SEL = 'padding:0.2rem 0.4rem;border:1px solid var(--border);background:var(--parchment);border-radius:2px;font-family:var(--font-ui);font-size:var(--fs-sm);color:var(--text-main)';
+// weapons may be stored as ids or names
+function sheetWeapon(v) {
+  const s = String(v || '').trim().toLowerCase();
+  return WEAPONS.find(w => w.id === s || w.name.toLowerCase() === s) || null;
+}
+function gearPlusOptions(cur, max = 3) {
+  cur = +cur || 0;
+  let o = '';
+  for (let n = 0; n <= max; n++) o += `<option value="${n}" ${n === cur ? 'selected' : ''}>+${n}</option>`;
+  if (cur > max || cur < 0) o += `<option value="${cur}" selected>${fmtMod(cur)}</option>`;
+  return o;
+}
+function gearBlockHTML(c) {
+  const a = armorOf(c), bd = acBreakdown(c), manual = c.acOverride !== undefined && c.acOverride !== null && c.acOverride !== '';
+  const label = t => `<span style="font-size:var(--fs-sm);color:var(--text-muted);min-width:4.5rem">${t}</span>`;
+  const row = inner => `<div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.45rem">${inner}</div>`;
+  const guess = (() => { const x = Object.assign({}, c, { armor: undefined, shield: false, acBonus: 0 }); return acBreakdown(x).parts[0]?.[1] ?? 10; })();
+  const notes = [];
+  if (a?.stealth) notes.push('Stealth checks with disadvantage');
+  if (a?.str && (c.stats?.str || 10) < a.str) notes.push(`Strength under ${a.str}: speed −10 ft`);
+  if (c.race === 'tortle' && a) notes.push('Tortles can\'t wear armour: the shell (17) is used');
+  // fighting style picker, only for classes and levels that get one (or if one is already set)
+  const count = fightingStyleCount(c), mine = fightingStylesOf(c);
+  const styleOpts = fightingStyleOptions(c);
+  const extra = mine.filter(id => !styleOpts.some(s => s.id === id)).map(id => FIGHTING_STYLES.find(s => s.id === id)).filter(Boolean);
+  const styles = (count || mine.length) ? `<div style="margin-top:0.6rem;padding-top:0.5rem;border-top:1px solid var(--border)">
+      <div style="font-size:var(--fs-sm);color:var(--text-muted);margin-bottom:0.35rem">Fighting style${count > 1 ? 's: pick ' + count : ''}</div>
+      <div style="display:flex;flex-wrap:wrap;gap:0.35rem">
+        ${[...styleOpts, ...extra].map(st => { const on = mine.includes(st.id);
+          return `<button type="button" aria-pressed="${on}" title="${esc(st.text)}" onclick="toggleFightingStyle('${c.id}','${st.id}')" style="font-family:var(--font-ui);font-size:var(--fs-sm);padding:0.2rem 0.7rem;border-radius:2px;cursor:pointer;border:1px ${on ? 'solid var(--gold)' : 'dashed var(--border)'};background:${on ? 'rgba(201,148,42,0.2)' : 'none'};color:var(--text-main)">${on ? '✓ ' : ''}${esc(st.name)}</button>`; }).join('')}
+      </div>
+      ${mine.length ? `<div style="font-size:var(--fs-xs);color:var(--text-muted);font-style:italic;margin-top:0.35rem">${mine.map(id => FIGHTING_STYLES.find(s => s.id === id)).filter(Boolean).map(st => `<b style="font-style:normal">${esc(st.name)}</b>: ${esc(st.text)}`).join('<br>')}</div>` : ''}
+    </div>` : '';
+  return `<div style="background:var(--parchment-dark);border:1px solid var(--border);border-radius:2px;padding:1rem">
+    <div style="font-family:var(--font-ui);font-size:0.7rem;text-transform:uppercase;letter-spacing:0.1em;color:var(--text-muted);margin-bottom:0.5rem">Gear <span style="text-transform:none;letter-spacing:0;font-style:italic">· AC and attacks update from this</span></div>
+    ${row(label('Armour') + `<select aria-label="Armour" onchange="setGear('${c.id}','armor',this.value)" style="${GEAR_SEL}">
+        <option value="" ${!c.armor ? 'selected' : ''}>Not set (class guess ${guess})</option>
+        <option value="none" ${c.armor === 'none' ? 'selected' : ''}>No armour</option>
+        ${['light', 'medium', 'heavy'].map(t => `<optgroup label="${t[0].toUpperCase() + t.slice(1)}">${ARMOR.filter(x => x.type === t).map(x => `<option value="${x.id}" ${c.armor === x.id ? 'selected' : ''}>${x.name} (AC ${x.ac}${x.dexCap === null ? ' + DEX' : x.dexCap ? ' + DEX max 2' : ''})</option>`).join('')}</optgroup>`).join('')}
+      </select>` + (a ? `<select aria-label="Magic armour bonus" title="Magic armour, e.g. +1 chain mail" onchange="setGear('${c.id}','armorBonus',this.value)" style="${GEAR_SEL}">${gearPlusOptions(c.armorBonus)}</select>` : ''))}
+    ${row(label('Shield') + `<label style="display:flex;align-items:center;gap:0.35rem;font-size:var(--fs-sm);cursor:pointer"><input type="checkbox" ${c.shield ? 'checked' : ''} onchange="setGear('${c.id}','shield',this.checked)"> Carrying a shield (+2)</label>` + (c.shield ? `<select aria-label="Magic shield bonus" onchange="setGear('${c.id}','shieldBonus',this.value)" style="${GEAR_SEL}">${gearPlusOptions(c.shieldBonus)}</select>` : ''))}
+    ${row(label('Other AC') + `<select aria-label="Other AC bonus" onchange="setGear('${c.id}','acBonus',this.value)" style="${GEAR_SEL}">${gearPlusOptions(c.acBonus)}</select>
+      <input type="text" aria-label="What gives the other AC bonus" placeholder="e.g. Ring of Protection" value="${esc(c.acBonusNote || '')}" onchange="setGear('${c.id}','acBonusNote',this.value)" style="${GEAR_SEL};flex:1;min-width:9rem">`)}
+    ${notes.length ? `<div style="font-size:var(--fs-xs);color:var(--amber)">${notes.join(' · ')}</div>` : ''}
+    <div style="font-size:var(--fs-sm);margin-top:0.35rem">
+      ${manual
+        ? `<span style="color:var(--text-main)">AC <b>${calcAC(c)}</b> is set by hand. From gear it would be ${bd.total}.</span> <button type="button" class="btn-secondary btn-sm" onclick="setGear('${c.id}','acOverride','')">Use gear</button>`
+        : `<span style="color:var(--text-main)">AC <b>${bd.total}</b></span> <span style="color:var(--text-muted)">= ${esc(acExplain(c))}${bd.source === 'guess' ? ' (pick your armour to make it exact)' : ''}</span>`}
+    </div>
+    ${styles}
+  </div>`;
+}
+function setGear(id, field, value) {
+  const c = state.characters.find(x => x.id === id);
+  if (!c) return;
+  if (field === 'shield') c.shield = !!value;
+  else if (field === 'armor') { if (value) c.armor = value; else delete c.armor; }
+  else if (field === 'acBonusNote') c.acBonusNote = String(value || '').trim().slice(0, 60);
+  else if (field === 'acOverride') delete c.acOverride;
+  else { const n = parseInt(value, 10) || 0; if (n) c[field] = n; else delete c[field]; }
+  save(); refreshSheets();
+}
+function setWeaponBonus(id, weaponId, value) {
+  const c = state.characters.find(x => x.id === id);
+  if (!c) return;
+  const n = parseInt(value, 10) || 0;
+  c.weaponBonus = Object.assign({}, c.weaponBonus || {});
+  if (n) c.weaponBonus[weaponId] = n; else delete c.weaponBonus[weaponId];
+  if (!Object.keys(c.weaponBonus).length) delete c.weaponBonus;
+  save(); refreshSheets();
+}
+function toggleFightingStyle(id, styleId) {
+  const c = state.characters.find(x => x.id === id);
+  if (!c) return;
+  let mine = fightingStylesOf(c);
+  const count = Math.max(1, fightingStyleCount(c));
+  if (mine.includes(styleId)) mine = mine.filter(s => s !== styleId);
+  else { mine.push(styleId); while (mine.length > count) mine.shift(); }   // picking past the limit swaps out the oldest
+  if (mine.length) c.fightingStyles = mine; else delete c.fightingStyles;
+  save(); refreshSheets();
+}
 
 // Racial traits, with what the sheet already includes in its numbers
 function racialTraitsBlock(c) {
@@ -488,7 +582,7 @@ function useHitDie(id) {
   const cls = CLASSES.find(cl => cl.id === c.class);
   const hd = cls?.hd || 8;
   const roll = Math.floor(Math.random() * hd) + 1;
-  const conMod = Math.floor(((c.stats.con||10)-10)/2);
+  const conMod = abilityMod(c, 'con');
   const heal = Math.max(1, roll + conMod);
   applyHpChange(c, 1, heal);
   c.hitDiceUsed = (c.hitDiceUsed||0) + 1;

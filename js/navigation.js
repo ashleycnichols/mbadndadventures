@@ -24,3 +24,9 @@ function showPanel(id, callerEl) {
 }
 
 
+
+// Let the live-table modules know which panel is showing (js/session.js)
+(function () {
+  const orig = showPanel;
+  showPanel = function (id, callerEl) { orig(id, callerEl); if (window.Session) Session.emit('panel', id); };
+})();

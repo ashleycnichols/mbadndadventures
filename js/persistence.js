@@ -57,13 +57,16 @@ function buildCharactersKeyed() {
   return keyed;
 }
 
-function buildWorldData() {
+// The world every player receives never holds hidden tokens: those live DM-only at
+// campaigns/<id>/dm/hiddenTokens/<mapId>/<tokenId> and are merged back in on DM screens only.
+// withHidden: keep them (this device's own cache on the DM's laptop).
+function buildWorldData(withHidden) {
   if (state.viewMapId) {
     const m = state.maps.find(m => m.id === state.viewMapId);
     if (m) m.tokens = mapState.tokens;
   }
   return {
-    maps: state.maps,
+    maps: withHidden ? state.maps : state.maps.map(m => ({ ...m, tokens: (m.tokens || []).filter(t => t && !t.hidden) })),
     activeMapId: state.activeMapId,
     tokenLibrary: state.tokenLibrary,
     gridSize: state.gridSize,
@@ -74,8 +77,84 @@ function buildWorldData() {
 function buildSaveData() {
   return {
     characters: buildCharactersKeyed(),
-    ...buildWorldData(),
+    ...buildWorldData(!!state.currentUser?.isDM),
   };
+}
+
+// ---- Hidden tokens (DM only) ----
+let _hiddenRemote = {};     // { mapId: { tokenId: token } } last received from (or sent to) dm/hiddenTokens
+let _hiddenLoaded = false;  // first dm snapshot received
+function collectHidden() {
+  if (state.viewMapId) { const m = state.maps.find(m => m.id === state.viewMapId); if (m) m.tokens = mapState.tokens; }
+  const out = {};
+  state.maps.forEach(m => (m.tokens || []).forEach(t => { if (t && t.hidden && t.id) (out[m.id] = out[m.id] || {})[t.id] = t; }));
+  return out;
+}
+function hiddenIsDirty() {
+  return !!state.currentUser?.isDM && _hiddenLoaded && canonStr(collectHidden()) !== canonStr(_hiddenRemote);
+}
+// Put the DM-only hidden tokens back into the maps (DM screens only). Visible tokens win on an id clash.
+// replace: drop the hidden tokens held now first (a newer DM copy arrived). Otherwise only add, so
+// hidden tokens still inside an older world stay and move to the DM path on the next save.
+function mergeHiddenTokens(replace) {
+  if (!state.currentUser?.isDM) return;
+  if (state.viewMapId) { const v = state.maps.find(m => m.id === state.viewMapId); if (v) v.tokens = mapState.tokens; }
+  state.maps.forEach(m => {
+    const add = _hiddenRemote[m.id] || {};
+    const list = (m.tokens || []).filter(t => t && !(replace && t.hidden));
+    Object.values(add).forEach(t => { if (t && t.id && !list.some(x => x.id === t.id)) list.push({ ...t, hidden: true }); });
+    m.tokens = list;
+  });
+  const viewed = state.maps.find(m => m.id === state.viewMapId);
+  if (typeof mapState !== 'undefined') {
+    const dragId = mapState.dragging && mapState.dragging.id;
+    mapState.tokens = viewed ? [...viewed.tokens] : [];
+    if (dragId) mapState.dragging = mapState.tokens.find(t => t.id === dragId) || null;
+  }
+}
+// The dm subtree changed (Session 'dm' event)
+function onRemoteHidden(dm) {
+  if (!state.currentUser?.isDM) return;
+  const incoming = (dm && dm.hiddenTokens) || {};
+  // normalise: Firebase may hand back arrays/objects; keep { mapId: { id: token } }
+  const norm = {};
+  Object.entries(incoming).forEach(([mapId, toks]) => {
+    const vals = Array.isArray(toks) ? toks : Object.values(toks || {});
+    vals.forEach(t => { if (t && t.id) (norm[mapId] = norm[mapId] || {})[t.id] = t; });
+  });
+  const first = !_hiddenLoaded;
+  if (!first && canonStr(norm) === canonStr(_hiddenRemote)) return; // most dm changes are the tracker, notes...
+  if (!first && hiddenIsDirty()) return;                            // our unsent change wins; it goes out on the pending save
+  _hiddenRemote = norm;
+  _hiddenLoaded = true;
+  mergeHiddenTokens(!first);
+  if (_worldLoaded && hiddenIsDirty() && !deskReadOnly()) save();   // hidden tokens found in an older world: move them out
+  if (typeof _rerender === 'function') _rerender();
+}
+document.addEventListener('DOMContentLoaded', () => { if (window.Session) Session.on('dm', onRemoteHidden); });
+
+// The desk popup never writes the world: the table window that opened it does (Session.deskReadOnly)
+function deskReadOnly() { return !!(window.Session && typeof Session.deskReadOnly === 'function' && Session.deskReadOnly()); }
+
+// Write one field of a character (e.g. the DM adding a condition) without sending the whole
+// character, so a change the player makes at the same moment is not overwritten.
+function saveCharField(charId, field, value) {
+  const ch = state.characters.find(c => c.id === charId);
+  const v = value === undefined ? null : JSON.parse(JSON.stringify(value));
+  if (ch) ch[field] = v === null ? (Array.isArray(ch[field]) ? [] : null) : v;
+  // The last-synced copy now has this field too, so the next save does not resend the character
+  if (_charSnap[charId] !== undefined) {
+    try {
+      const snap = JSON.parse(_charSnap[charId] || '{}') || {};
+      const c = canon(v);
+      if (c === undefined) delete snap[field]; else snap[field] = c;
+      _charSnap[charId] = canonStr(snap);
+    } catch (e) { /* leave it: the next save sends the whole character */ }
+  }
+  cacheLocally();
+  if (!state.syncEnabled || !state.campaignId || !window.fbSet) return Promise.resolve();
+  const send = v === null || (Array.isArray(v) && !v.length) ? null : v;
+  return window.fbSet('campaigns/' + state.campaignId + '/characters/' + charId + '/' + field, send);
 }
 
 let _saveDebounce = null;
@@ -132,7 +211,23 @@ function _flushSave() {
       }
     });
   }
-  if (state.currentUser.isDM && _worldLoaded) {
+  if (state.currentUser.isDM && _worldLoaded && !deskReadOnly()) {
+    // Hidden tokens first (DM-only path), one map at a time, only the maps that changed
+    if (_hiddenLoaded) {
+      const hid = collectHidden();
+      const ids = new Set([...Object.keys(hid), ...Object.keys(_hiddenRemote)]);
+      ids.forEach(mapId => {
+        if (canonStr(hid[mapId] || null) === canonStr(_hiddenRemote[mapId] || null)) return;
+        const v = hid[mapId] ? JSON.parse(JSON.stringify(hid[mapId])) : null;
+        if (window.fbSet) window.fbSet('campaigns/' + state.campaignId + '/dm/hiddenTokens/' + mapId, v);
+      });
+      _hiddenRemote = JSON.parse(JSON.stringify(hid));
+    } else if (state.maps.some(m => (m.tokens || []).some(t => t && t.hidden))) {
+      // The DM copy of hidden tokens hasn't arrived yet: wait, so none are lost
+      clearTimeout(_saveDebounce);
+      _saveDebounce = setTimeout(_flushSave, 1000);
+      return;
+    }
     const w = buildWorldData();
     const s = canonStr(w);
     if (s !== _worldSnap) {
@@ -242,13 +337,22 @@ function onRemoteChars(chars) {
 // Firebase world path updated (written by the DM)
 function onRemoteWorld(world) {
   if (window._fbLoadTimeout) { clearTimeout(window._fbLoadTimeout); window._fbLoadTimeout = null; }
-  // The DM's own unsent map changes win; they go out on the pending save
-  if (_worldLoaded && state.currentUser?.isDM && worldIsDirty()) return;
+  // The DM's own unsent map changes win; they go out on the pending save.
+  // (The desk popup never sends the world, so it always takes the incoming one.)
+  if (_worldLoaded && state.currentUser?.isDM && !deskReadOnly() && (worldIsDirty() || hiddenIsDirty())) return;
   applyWorld(world);
-  _worldSnap = canonStr(buildWorldData());
+  mergeHiddenTokens(false);
+  // An older world may still hold hidden tokens: the DM moves them to dm/hiddenTokens and resends the world
+  const mapsIn = world && world.maps ? (Array.isArray(world.maps) ? world.maps : Object.values(world.maps)) : [];
+  const worldHadHidden = mapsIn.some(m => m && Object.values(m.tokens || {}).some(t => t && t.hidden));
+  const migrate = worldHadHidden && state.currentUser?.isDM && !deskReadOnly();
+  _worldSnap = migrate ? '' : canonStr(buildWorldData());
   _worldLoaded = true;
   applyTokenMoves();
-  if (state.currentUser?.isDM) { syncPortraitsToWorld(); migrateInlineMapImages(); }
+  if (state.currentUser?.isDM && !deskReadOnly()) {
+    syncPortraitsToWorld(); migrateInlineMapImages();
+    if (migrate || hiddenIsDirty()) save();
+  }
   cacheLocally();
   _rerender();
 }
@@ -281,7 +385,7 @@ function applyTokenMoves() {
     }
     folded.push([tokenId, mv._t]);
   });
-  if (isDM && folded.length && state.syncEnabled && state.campaignId) {
+  if (isDM && !deskReadOnly() && folded.length && state.syncEnabled && state.campaignId) {
     const done = changed ? saveNow() : null;
     Promise.resolve(done).then(() => {
       folded.forEach(([id, t]) => window.fbClearTokenMove && window.fbClearTokenMove(state.campaignId, id, t));

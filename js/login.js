@@ -84,14 +84,17 @@ function _launchApp() {
   renderMapTabs();
   updateSyncStatus('connecting');
 
-  whenFirebaseReady(ready => {
+  const connect = ready => {
     if (!ready) {
-      // Firebase didn't load (offline or blocked): show this device's cached copy
-      console.warn('Firebase not available, using this device\'s cached data');
+      // Firebase didn't load yet (slow, offline or blocked): show this device's cached copy,
+      // and keep trying in the background so a slow connection still syncs once it arrives
+      console.warn('Firebase not available yet, using this device\'s cached data');
       state.syncEnabled = false;
       load();
       _rerender();
       updateSyncStatus('error');
+      const campaignAtStart = state.campaignId;
+      whenFirebaseReady(ok => { if (ok && state.campaignId === campaignAtStart && state.currentUser) connect(true); }, 10 * 60 * 1000);
       return;
     }
     const campaignId = state.campaignId;
@@ -107,7 +110,8 @@ function _launchApp() {
       window._fbLoadTimeout = null;
       if (!_charsLoaded && !_worldLoaded) { load(); _rerender(); }
     }, 5000);
-  }, 8000);
+  };
+  whenFirebaseReady(connect, 8000);
 }
 
 function logout() {

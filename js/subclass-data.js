@@ -46,7 +46,7 @@ const SUBCLASS_INFO = {
 
   // ---------------- BARD ----------------
   'College of Lore': { features: [
-    [3, 'Bonus Proficiencies', 'Proficiency in three skills of your choice. Mark them on the Skills list.'],
+    [3, 'Bonus Proficiencies', 'Proficiency in three skills of your choice, picked under Choices.'],
     [3, 'Cutting Words', 'Reaction: spend a Bardic Inspiration to subtract the die from a creature\'s attack, check or damage roll.'],
     [6, 'Additional Magical Secrets', 'Learn two spells from any class. The spell picker shows every class.', 'auto:spells'],
     [14, 'Peerless Skill', 'Add a Bardic Inspiration die to your own ability check.'],
@@ -126,7 +126,7 @@ const SUBCLASS_INFO = {
   'Knowledge Domain': { spellMode: 'prepared',
     spells: { 1: ['command', 'identify'], 3: ['augury', 'suggestion'], 5: ['nondetection', 'speak-with-dead'], 7: ['arcane-eye', 'confusion'], 9: ['legend-lore', 'scrying'] }, features: [
     [1, 'Domain Spells', 'Command, identify and more as you level, always prepared.', 'auto:spells'],
-    [1, 'Blessings of Knowledge', 'Learn two languages. Double proficiency in two of Arcana, History, Nature or Religion: click those skills twice to mark Expertise.', 'auto:skills'],
+    [1, 'Blessings of Knowledge', 'Learn two languages. Double proficiency in two of Arcana, History, Nature or Religion, picked under Choices.', 'auto:skills'],
     [2, 'Knowledge of the Ages', 'Channel Divinity: proficiency with any skill or tool for 10 minutes.'],
     [6, 'Read Thoughts', 'Channel Divinity: read a creature\'s surface thoughts, then cast suggestion on it without a slot.'],
     [8, 'Potent Spellcasting', 'Add WIS to the damage of your cleric cantrips.'],
@@ -182,7 +182,7 @@ const SUBCLASS_INFO = {
   'Champion': { crit: c => c.level >= 15 ? 18 : c.level >= 3 ? 19 : 20, features: [
     [3, 'Improved Critical', 'Your weapon attacks score a critical hit on 19 or 20.', 'auto:attacks'],
     [7, 'Remarkable Athlete', 'Add half your proficiency bonus to STR, DEX and CON checks you are not proficient in; running jumps go further.', 'auto:skills'],
-    [10, 'Additional Fighting Style', 'Choose a second Fighting Style.'],
+    [10, 'Additional Fighting Style', 'Choose a second Fighting Style in the Gear block.'],
     [15, 'Superior Critical', 'Critical hits on 18 to 20.', 'auto:attacks'],
     [18, 'Survivor', c => `At the start of each turn, if you are at or below half HP, regain ${5 + _mod(c, 'con')} HP.`],
   ]},

@@ -52,7 +52,7 @@ const CLASS_FEATURES = {
     [20, 'Archdruid', 'Unlimited Wild Shape, and you can ignore cheap spell components.'],
   ],
   fighter: [
-    [1, 'Fighting Style', 'Choose a style such as Archery (+2 ranged attacks), Defense (+1 AC in armour) or Dueling (+2 damage with one one-handed weapon). Set your AC by hand if you take Defense.'],
+    [1, 'Fighting Style', 'Choose a style such as Archery (+2 ranged attacks), Defense (+1 AC in armour) or Dueling (+2 damage with one one-handed weapon). Pick it in the Gear block; Archery, Defense and Two-Weapon are added to your numbers for you.'],
     [1, 'Second Wind', c => `Bonus action: regain 1d10 + ${c.level} HP. Once per short rest.`, 'res'],
     [2, 'Action Surge', 'Take one extra action on your turn. Comes back on a short rest.', 'res'],
     [5, 'Extra Attack', c => `Attack ${c.level >= 20 ? 'four times' : c.level >= 11 ? 'three times' : 'twice'} when you take the Attack action.`],
@@ -80,7 +80,7 @@ const CLASS_FEATURES = {
   paladin: [
     [1, 'Divine Sense', 'Action: sense celestials, fiends and undead within 60 ft until your next turn ends.', 'res'],
     [1, 'Lay on Hands', c => `Touch to restore HP from a pool of ${5 * c.level}, or spend 5 to cure a disease or poison.`, 'res'],
-    [2, 'Fighting Style', 'Choose a style such as Defense (+1 AC in armour), Dueling or Great Weapon Fighting.'],
+    [2, 'Fighting Style', 'Choose a style such as Defense (+1 AC in armour), Dueling or Great Weapon Fighting. Pick it in the Gear block.'],
     [2, 'Spellcasting', 'Prepare paladin spells each day: CHA modifier + half your level. Oath spells are always prepared.', 'auto:spells'],
     [2, 'Divine Smite', 'When you hit with a melee weapon, spend a slot: +2d8 radiant, +1d8 per slot level above 1st (max 5d8), +1d8 more against undead and fiends.'],
     [3, 'Divine Health', 'Immune to disease.'],
@@ -92,9 +92,9 @@ const CLASS_FEATURES = {
     [14, 'Cleansing Touch', 'Action: end one spell on yourself or a willing creature you touch.', 'res'],
   ],
   ranger: [
-    [1, 'Favored Enemy', 'Choose a creature type: advantage on Survival to track them and INT checks to recall facts about them. More at 6 and 14.'],
-    [1, 'Natural Explorer', 'Choose a favoured terrain: double proficiency on INT and WIS checks about it, and easier travel there. More at 6 and 10.'],
-    [2, 'Fighting Style', 'Choose a style such as Archery (+2 ranged attacks), Defense or Two-Weapon Fighting.'],
+    [1, 'Favored Enemy', 'Choose a creature type (more at 6 and 14): advantage on Survival to track them and INT checks to recall facts about them. Your picks are listed under Choices.'],
+    [1, 'Natural Explorer', 'Choose a favoured terrain (more at 6 and 10): double proficiency on INT and WIS checks about it, and easier travel there. Your picks are listed under Choices.'],
+    [2, 'Fighting Style', 'Choose a style such as Archery (+2 ranged attacks), Defense or Two-Weapon Fighting. Pick it in the Gear block.'],
     [2, 'Spellcasting', 'Cast ranger spells with WIS. You learn a set number of spells.', 'auto:spells'],
     [3, 'Primeval Awareness', 'Spend a spell slot to sense certain creature types within 1 mile (6 miles in favoured terrain).'],
     [5, 'Extra Attack', 'Attack twice when you take the Attack action.'],
@@ -120,20 +120,20 @@ const CLASS_FEATURES = {
   sorcerer: [
     [1, 'Spellcasting', 'Cast sorcerer spells with CHA. You learn a set number of spells.', 'auto:spells'],
     [2, 'Font of Magic', 'Sorcery points equal your level. Make a slot for 2 (1st), 3 (2nd), 5 (3rd), 6 (4th) or 7 (5th) points, or turn a slot into points equal to its level.', 'res'],
-    [3, 'Metamagic', 'Learn two options (one more at 10 and 17), such as Quickened, Twinned, Subtle or Careful Spell, paid with sorcery points.'],
+    [3, 'Metamagic', 'Learn two options (one more at 10 and 17), such as Quickened, Twinned, Subtle or Careful Spell, paid with sorcery points. Your picks are listed under Choices and on your battle cards.'],
     [20, 'Sorcerous Restoration', 'Regain 4 sorcery points on a short rest.'],
   ],
   warlock: [
     [1, 'Pact Magic', 'Cast warlock spells with CHA. All your slots are the same level and come back on a short rest.', 'auto:spells'],
-    [2, 'Eldritch Invocations', 'Learn invocations (more as you level), such as Agonizing Blast (+CHA to Eldritch Blast damage) or Devil\'s Sight.'],
-    [3, 'Pact Boon', 'Choose Pact of the Chain (a special familiar), the Blade (summon a pact weapon) or the Tome (three extra cantrips from any class).'],
-    [11, 'Mystic Arcanum', 'Cast one 6th-level spell without a slot once per long rest (7th at 13, 8th at 15, 9th at 17).', 'res'],
+    [2, 'Eldritch Invocations', c => `Know ${[0,2,2,2,3,3,4,4,5,5,5,6,6,6,7,7,7,8,8,8][Math.min(19, c.level - 1)]} invocations (more as you level), such as Agonizing Blast or Devil\'s Sight. Each one you pick is listed below.`],
+    [3, 'Pact Boon', 'Choose Pact of the Chain (a special familiar), the Blade (summon a pact weapon) or the Tome (three extra cantrips from any class). Your pick is listed under Choices.'],
+    [11, 'Mystic Arcanum', 'Choose one 6th-level spell to cast without a slot once per long rest (7th at 13, 8th at 15, 9th at 17).', 'res'],
     [20, 'Eldritch Master', 'Spend 1 minute to regain all your pact slots, once per long rest.', 'res'],
   ],
   wizard: [
     [1, 'Spellcasting', 'Prepare spells from your spellbook each day: INT modifier + wizard level.', 'auto:spells'],
     [1, 'Arcane Recovery', c => `Once per day, during a short rest, recover spell slots totalling up to ${Math.ceil(c.level / 2)} levels (none 6th or higher).`, 'res'],
-    [18, 'Spell Mastery', 'Choose one 1st-level and one 2nd-level spell: cast them at their lowest level without a slot.'],
+    [18, 'Spell Mastery', 'Choose one 1st-level and one 2nd-level spell from your spellbook: cast them at their lowest level without a slot.'],
     [20, 'Signature Spells', 'Two 3rd-level spells are always prepared; cast each once per short rest without a slot.'],
   ],
   artificer: [
@@ -152,7 +152,7 @@ const CLASS_FEATURES = {
   'blood-hunter': [
     [1, "Hunter's Bane", 'Advantage on Survival to track fey, fiends and undead, and on INT checks to recall facts about them.'],
     [1, 'Blood Maledict', 'Invoke a blood curse (more known as you level). Amplify it by taking hemocraft damage.', 'res'],
-    [2, 'Fighting Style', 'Choose a style such as Archery, Dueling or Great Weapon Fighting.'],
+    [2, 'Fighting Style', 'Choose a style such as Archery, Dueling or Great Weapon Fighting. Pick it in the Gear block.'],
     [2, 'Crimson Rite', c => `Bonus action: take 1${c.level >= 17 ? 'd10' : c.level >= 11 ? 'd8' : c.level >= 5 ? 'd6' : 'd4'} damage to give a weapon an extra 1${c.level >= 17 ? 'd10' : c.level >= 11 ? 'd8' : c.level >= 5 ? 'd6' : 'd4'} elemental damage until your next rest.`],
     [5, 'Extra Attack', 'Attack twice when you take the Attack action.'],
     [6, 'Brand of Castigation', 'A creature you hit with a rite is branded and takes psychic damage when it harms you.'],

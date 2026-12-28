@@ -20,6 +20,8 @@ function openCreator(id) {
     document.getElementById('creator-modal-title').textContent = 'Create New Character';
   }
   creatorState.step = 0;
+  creatorState.picks = {};        // choices made on the Finish step (js/choices.js)
+  creatorState.pickShown = [];
   document.getElementById('creator-modal').classList.add('open');
   renderCreatorStep();
 }
@@ -254,11 +256,58 @@ function renderCreatorStep() {
           <div><strong>Spells:</strong> ${d.spells.length}</div>
           <div><strong>Weapons:</strong> ${d.weapons.length}</div>
         </div>
-      </div>`;
+      </div>
+      ${creatorChoicesHTML(d)}`;
       break;
   }
 
   document.getElementById('creator-steps-content').innerHTML = html;
+}
+
+// ---- Race and class choices (Fighting Style, Expertise, invocations, Half-Elf +1s...) on the Finish step ----
+function creatorChoiceView(d) {
+  const over = { stats: creatorFinalStats(d) };
+  if (creatorState.editingId && creatorState.original && (d.class !== creatorState.original.class || d.race !== creatorState.original.race)) {
+    const tmp = JSON.parse(JSON.stringify(d)); pruneChoices(tmp); over.choices = tmp.choices || {}; over.fightingStyles = tmp.fightingStyles || []; over.expertise = tmp.expertise || [];
+    if (d.class !== creatorState.original.class) { over.fightingStyles = []; delete over.subclass; }
+  }
+  return over;
+}
+function creatorChoicesHTML(d) {
+  if (typeof choicesDue !== 'function' || !d.class) return '';
+  const picks = creatorState.picks || (creatorState.picks = {});
+  const shown = creatorState.pickShown || (creatorState.pickShown = []);
+  const over = creatorChoiceView(d);
+  const base = previewChar(d, over, {});
+  const view = previewChar(d, over, picks);
+  const lvl = Math.max(1, Math.min(20, d.level || 1));
+  choicesDue(view, lvl, { includeOptional: lvl >= 4, all: true }).forEach(x => {
+    const owedBefore = x.def.optional ? true : choiceTotal(view, x.def) > choiceMade(base, x.def);
+    if ((owedBefore || picks[x.def.id]) && !shown.includes(x.def.id)) shown.push(x.def.id);
+  });
+  const defs = shown.map(id => choiceDef(id)).filter(def => def && choiceTotal(view, def) > 0);
+  if (!defs.length) return '';
+  const sections = defs.map(def => {
+    if (!picks[def.id]) picks[def.id] = choicePicks(base, def);
+    const manual = choiceManual(base, def.id);
+    return choicePickerHTML(view, def, picks[def.id], 'creatorToggleChoice', { total: choiceTotal(view, def), manual });
+  }).join('');
+  return `<div style="background:var(--parchment-dark);border:1px solid var(--border);border-radius:2px;padding:1rem;margin-top:1rem">
+    <div style="font-family:var(--font-ui);font-size:0.8rem;letter-spacing:0.1em;color:var(--text-muted);margin-bottom:0.3rem;text-transform:uppercase">Choices for your race and class</div>
+    <div style="font-size:0.9rem;color:var(--text-muted);font-style:italic">Pick now, or later from the button on your sheet. Ability increases chosen here are added when you save.${lvl >= 4 ? ' Feats: only record ones you took instead of an ability increase; your scores on the Stats step should already include it.' : ''}</div>
+    ${sections}
+  </div>`;
+}
+function creatorToggleChoice(defId, optId) {
+  const def = choiceDef(defId);
+  if (!def) return;
+  saveCreatorFields();
+  const d = creatorState.draft;
+  const over = creatorChoiceView(d);
+  const view = previewChar(d, over, creatorState.picks);
+  choiceToggle(creatorState.picks, def, optId, Math.max(1, choiceTotal(view, def) - choiceManual(d, defId)));
+  cleanPending(d, over, creatorState.picks);
+  renderCreatorStep();
 }
 
 function selectOption(field, val) {
@@ -535,6 +584,19 @@ function saveCharacter() {
     if (!result.currentHp) result.currentHp = result.maxHp;
   }
   normalizeChar(result);
+  // Choices made on the Finish step. A new class or race drops the picks that no longer apply.
+  if (typeof applyChoice === 'function') {
+    if (live && result.class !== creatorState.original.class) { result.fightingStyles = []; }
+    if (live && (result.class !== creatorState.original.class || result.race !== creatorState.original.race)) pruneChoices(result);
+    const hadTough = hasFeat(result, 'tough');
+    Object.entries(creatorState.picks || {}).forEach(([id, picks]) => {
+      if (!choiceApplies(result, choiceDef(id))) return;
+      const before = choicePicks(result, id).slice().sort().join('|');
+      if (before !== [...picks].sort().join('|')) applyChoice(result, id, picks);
+    });
+    // Tough on a new character: +2 HP per level (edits keep their HP as it is)
+    if (!live && !hadTough && hasFeat(result, 'tough')) { result.maxHp += 2 * result.level; result.currentHp += 2 * result.level; }
+  }
 
   const idx = state.characters.findIndex(c => c.id === result.id);
   if (idx >= 0) state.characters[idx] = result;

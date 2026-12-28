@@ -163,7 +163,21 @@ function isRoll20Mode() { return !!campaignInfo?.roll20Map; }
 
 function applyCampaignInfo() {
   const title = document.querySelector('.top-bar-title');
-  if (title) title.textContent = '⚔ ' + (campaignInfo.name || 'The Chronicler');
+  if (title) {
+    // a campaign can carry its own logo (campaignInfo.logo, an image path or link); otherwise its name
+    if (campaignInfo.logo) {
+      const img = document.createElement('img');
+      img.className = 'top-bar-logo'; img.src = campaignInfo.logo; img.alt = campaignInfo.name || 'The Chronicler';
+      img.onerror = () => { title.textContent = '⚔ ' + (campaignInfo.name || 'The Chronicler'); };
+      title.replaceChildren(img);
+    } else title.textContent = '⚔ ' + (campaignInfo.name || 'The Chronicler');
+  }
+  // the browser tab icon follows the campaign's small mark (campaignInfo.logoMark), if it has one
+  let icon = document.querySelector('link[rel="icon"]');
+  if (campaignInfo.logoMark) {
+    if (!icon) { icon = document.createElement('link'); icon.rel = 'icon'; document.head.appendChild(icon); }
+    if (icon.getAttribute('href') !== campaignInfo.logoMark) icon.href = campaignInfo.logoMark;
+  } else if (icon) icon.remove();
   document.title = (campaignInfo.name ? campaignInfo.name + ' · ' : '') + 'The Chronicler';
   const roll20 = isRoll20Mode();
   const isDM = state.currentUser?.isDM;

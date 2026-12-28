@@ -1,0 +1,176 @@
+/* ============================================================
+   HAND: the player's arch-topped action cards, the card popover,
+   and the two side blocks (turn economy, stats). See docs/rework/CONTRACT.md.
+   Classes are prefixed .hand- / .card- ; state modifiers use .is-*.
+   ============================================================ */
+
+/* cost colours, shared by cards, popover and side blocks */
+.card-action   { --card-c: var(--c-act); }
+.card-bonus    { --card-c: var(--c-bonus); }
+.card-reaction { --card-c: var(--c-react); }
+.card-free     { --card-c: var(--c-bronze-hi); }
+.hand-cost-action   { color: var(--c-act); }
+.hand-cost-bonus    { color: var(--c-bonus); }
+.hand-cost-reaction { color: var(--c-react); }
+.hand-cost-free     { color: var(--c-bronze-hi); }
+
+/* ---------- the bar of cards ---------- */
+.hand-bar {
+  display: flex; gap: 10px; align-items: flex-end; justify-content: center;
+  height: 100%; min-width: 0; min-height: 0; padding-top: 16px; box-sizing: border-box;
+  font-family: var(--f-body); color: var(--c-text);
+}
+.hand-card {
+  flex: 0 1 128px; min-width: 0; height: 100%; max-height: 172px;
+  position: relative; display: flex; flex-direction: column; align-items: stretch;
+  padding: 0 0 10px; margin: 0; border: 0; cursor: pointer; text-align: center;
+  font: inherit; color: var(--c-text);
+  border-radius: 50% 50% 10px 10px / 30% 30% 10px 10px;   /* an arch: scales with the card */
+  background: linear-gradient(180deg, var(--c-surface-3), var(--c-surface) 92%);
+  box-shadow: inset 0 0 0 1px var(--c-line-2), 0 8px 18px rgba(0,0,0,.5);
+  transition: transform .14s ease, box-shadow .14s ease, opacity .14s ease, filter .14s ease;
+}
+.hand-card:hover { transform: translateY(-4px); box-shadow: inset 0 0 0 1px var(--c-bronze-hi), 0 12px 22px rgba(0,0,0,.6); }
+.hand-card:focus-visible { outline: 2px solid var(--c-bronze-hi); outline-offset: 2px; }
+.hand-card.is-open { transform: translateY(-6px); box-shadow: inset 0 0 0 2px var(--c-bronze-hi), 0 12px 22px rgba(0,0,0,.6); }
+
+.card-art {
+  flex: 0 0 40%; min-height: 0; display: grid; place-items: center; position: relative;
+  background: radial-gradient(70% 80% at 50% 58%, rgba(200,168,119,.16), transparent 75%);
+}
+.card-art svg { width: 44%; max-width: 46px; aspect-ratio: 1; fill: none; stroke: var(--card-c, var(--c-bronze-hi)); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.hand-card.is-weapon .card-art svg { stroke: var(--c-bronze-hi); }
+.card-cost { font-size: var(--fs-xs); font-weight: 600; line-height: 1.15; color: var(--card-c, var(--c-muted)); padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card-name {
+  font-size: var(--fs-md); font-weight: 600; line-height: 1.05; padding: 1px 6px 2px;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: break-word; hyphens: auto;
+}
+.hand-card.is-longword .card-name { font-size: var(--fs-xs); }
+.card-roll {
+  font-size: var(--fs-xs); line-height: 1.15; color: var(--c-muted); padding: 0 6px;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+
+/* the most likely play this turn */
+.hand-card.is-lift {
+  transform: translateY(-10px);
+  box-shadow: inset 0 0 0 2px var(--c-fire), 0 0 22px var(--c-fire-glow), 0 14px 24px rgba(0,0,0,.7);
+}
+.hand-card.is-lift:hover, .hand-card.is-lift.is-open { transform: translateY(-12px); }
+
+/* spent: stays in place, greyed, struck, stamped */
+.hand-card.is-spent { box-shadow: inset 0 0 0 1px var(--c-line), 0 4px 10px rgba(0,0,0,.4); background: linear-gradient(180deg, var(--c-surface-2), var(--c-inset)); }
+.hand-card.is-spent .card-art svg { stroke: var(--c-faint); }
+.hand-card.is-spent .card-name { text-decoration: line-through; text-decoration-thickness: 1.5px; color: var(--c-muted); }
+.hand-card.is-spent .card-cost, .hand-card.is-spent .card-roll { color: var(--c-faint); }
+.card-stamp {
+  position: absolute; left: 50%; top: 58%; transform: translate(-50%, -50%) rotate(-6deg);
+  font-size: var(--fs-xs); font-weight: 700; line-height: 1.3; padding: 0 9px; white-space: nowrap;
+  border-radius: var(--r-pill); color: var(--c-text); background: rgba(12,9,7,.78); box-shadow: 0 0 0 1px var(--c-muted);
+}
+
+/* not your turn: actions and bonus actions wait, reactions stay live */
+.hand-card.is-wait { opacity: .5; filter: saturate(.55); }
+.hand-card.is-wait:hover, .hand-card.is-wait:focus-visible { opacity: .8; }
+
+/* the "More" card */
+.hand-card.card-more { background: linear-gradient(180deg, var(--c-surface-2), var(--c-surface) 92%); box-shadow: inset 0 0 0 1px var(--c-line), 0 8px 18px rgba(0,0,0,.45); }
+.hand-card.card-more .card-art svg { stroke: var(--c-muted); }
+.hand-card.card-more .card-cost { color: var(--c-bronze-hi); }
+
+/* ---------- popover ---------- */
+.hand-pop {
+  position: fixed; z-index: 3000; box-sizing: border-box; overflow: auto;
+  padding: 14px 16px 12px; border-radius: var(--r-lg);
+  font-family: var(--f-body); font-size: var(--fs-md); line-height: 1.4; color: var(--c-text);
+  background: radial-gradient(120% 80% at 50% 0, var(--c-surface-3), var(--c-surface) 70%);
+  box-shadow: inset 0 0 0 1px var(--c-line-2), inset 0 1px 0 var(--c-bronze), var(--shadow-1), 0 18px 40px rgba(0,0,0,.55);
+}
+.hand-pop[hidden] { display: none; }
+.hand-pop-head { display: flex; gap: 11px; align-items: center; margin-bottom: 8px; padding-right: 30px; }
+.hand-pop-x { position: absolute; top: 10px; right: 10px; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; cursor: pointer; background: transparent; display: grid; place-items: center; }
+.hand-pop-x:hover { background: rgba(255,240,210,.08); }
+.hand-pop-x:focus-visible { outline: 2px solid var(--c-bronze-hi); outline-offset: 1px; }
+.hand-pop-x svg { width: 16px; height: 16px; fill: none; stroke: var(--c-muted); stroke-width: 3; stroke-linecap: round; }
+.hand-pop-ic { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 50% 40%, var(--c-surface-3), var(--c-inset)); box-shadow: inset 0 0 0 1px var(--c-line-2); }
+.hand-pop-ic svg { width: 26px; height: 26px; fill: none; stroke: var(--card-c, var(--c-bronze-hi)); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.hand-pop h3 { margin: 0; font-size: 21px; font-weight: 600; line-height: 1.1; }
+.hand-pop-meta { font-size: var(--fs-xs); color: var(--c-muted); margin-top: 2px; }
+.hand-pop-meta span { font-weight: 600; }
+.hand-pop-add { padding: 8px 0; border-top: 1px solid var(--c-line); border-bottom: 1px solid var(--c-line); }
+.hand-pop-add b { color: var(--c-text); font-weight: 700; }
+.hand-pop-k { display: block; font-size: var(--fs-xs); font-variant: small-caps; letter-spacing: .06em; color: var(--c-bronze-hi); margin-bottom: 2px; }
+.hand-pop .card-note { display: block; margin-top: 4px; font-size: var(--fs-xs); color: var(--c-muted); }
+.hand-pop-what { margin: 7px 0 10px; font-size: var(--fs-sm); line-height: 1.35; color: var(--c-text); }
+.hand-pop-help { font-size: var(--fs-xs); color: var(--c-muted); font-style: italic; }
+.hand-pop-slots { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: var(--fs-xs); color: var(--c-muted); margin-right: auto; }
+.hand-pop-acts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; align-items: center; }
+
+.hand-btn, .hand-chip {
+  display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 15px; margin: 0; border: 0; cursor: pointer;
+  font: inherit; font-size: var(--fs-sm); font-weight: 600; color: var(--c-text);
+  border-radius: var(--r-pill); background: rgba(255,240,210,.05); box-shadow: inset 0 0 0 1px var(--c-line-2);
+}
+.hand-btn:hover, .hand-chip:hover { background: rgba(255,240,210,.1); }
+.hand-btn:focus-visible, .hand-chip:focus-visible, .hand-more-row:focus-visible { outline: 2px solid var(--c-bronze-hi); outline-offset: 2px; }
+.hand-btn svg { width: 17px; height: 17px; fill: none; stroke: var(--c-overlay); stroke-width: 2.4; stroke-linejoin: round; }
+.hand-btn.is-primary { background: var(--c-fire); color: var(--c-fire-ink); box-shadow: 0 0 14px var(--c-fire-glow); }
+.hand-btn.is-primary:hover { filter: brightness(1.08); }
+.hand-btn[disabled], .hand-chip[disabled] { opacity: .45; cursor: default; filter: saturate(.4); box-shadow: inset 0 0 0 1px var(--c-line); }
+.hand-btn.is-primary[disabled] { background: transparent; color: var(--c-muted); }
+.hand-chip { height: 30px; padding: 0 12px; }
+.hand-chip small { font-size: var(--fs-xs); color: var(--c-muted); font-weight: 400; }
+.hand-chip.is-on { background: rgba(200,168,119,.2); box-shadow: inset 0 0 0 1.5px var(--c-bronze-hi); }
+
+/* situational boosts the player taps (Dueling, Rage, Sneak Attack...): "What to add" updates */
+.hand-pop-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 0 2px; }
+.hand-pop-chips .hand-pop-k { flex: 1 0 100%; margin-bottom: 0; }
+.hand-pop-chips .hand-chip:not(.is-on) { box-shadow: none; outline: 1px dashed var(--c-line-2); outline-offset: -1px; }
+.hand-pop-chips .hand-chip:not(.is-on):focus-visible { outline: 2px solid var(--c-bronze-hi); outline-offset: 2px; }
+.hand-pop-chips .hand-chip.is-on::before { content: "\2713"; font-weight: 700; color: var(--c-bronze-hi); }
+
+/* the "More" picker */
+.hand-more-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px; }
+.hand-more-h { font-size: var(--fs-xs); font-variant: small-caps; letter-spacing: .06em; font-weight: 600; padding-bottom: 2px; border-bottom: 1px solid var(--c-line); }
+.hand-more-row {
+  display: grid; grid-template-columns: 30px minmax(0,1fr) auto; align-items: center; gap: 10px; width: 100%;
+  padding: 6px 8px; margin: 2px 0 0; border: 0; border-radius: var(--r-sm); cursor: pointer; text-align: left;
+  font: inherit; font-size: var(--fs-md); color: var(--c-text); background: transparent;
+}
+.hand-more-row:hover { background: var(--c-surface-2); }
+.hand-more-ic svg { width: 26px; height: 26px; fill: none; stroke: var(--card-c, var(--c-bronze-hi)); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; display: block; }
+.hand-more-n { font-weight: 600; line-height: 1.15; min-width: 0; }
+.hand-more-n small { display: block; font-size: var(--fs-xs); font-weight: 400; color: var(--c-muted); }
+.hand-more-r { font-size: var(--fs-xs); color: var(--c-muted); text-align: right; max-width: 170px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hand-more-row.is-spent .hand-more-n { text-decoration: line-through; color: var(--c-muted); }
+.hand-more-row.is-spent .hand-more-ic svg { stroke: var(--c-faint); }
+.hand-more-row.is-wait { opacity: .6; }
+
+/* ---------- left block: turn economy ---------- */
+.hand-econ { display: flex; flex-direction: column; gap: 3px; font-family: var(--f-body); color: var(--c-text); min-width: 0; }
+.hand-econ h2 { margin: 0 0 3px; font-size: var(--fs-lg); font-weight: 600; line-height: 1.05; color: var(--c-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hand-econ.is-turn h2 { color: var(--c-fire); }
+.hand-res { display: flex; align-items: center; gap: 9px; font-size: var(--fs-md); line-height: 1.3; }
+.hand-res i { flex: none; width: 13px; height: 13px; border-radius: 50%; border: 2px solid var(--k); background: var(--k); box-sizing: border-box; }
+.hand-res-action { --k: var(--c-act); } .hand-res-bonus { --k: var(--c-bonus); } .hand-res-reaction { --k: var(--c-react); }
+.hand-res small { margin-left: auto; font-size: var(--fs-xs); color: var(--c-muted); white-space: nowrap; }
+.hand-res.is-used { color: var(--c-muted); }
+.hand-res.is-used span { text-decoration: line-through; }
+.hand-res.is-used i { background: transparent; border-style: dashed; }
+.hand-res.is-wait { color: var(--c-muted); }
+.hand-res.is-wait i { background: transparent; }
+.hand-move { font-size: var(--fs-xs); color: var(--c-muted); margin-top: 3px; }
+.hand-move-bar { height: 5px; border-radius: 3px; background: var(--c-surface-3); margin-top: 4px; overflow: hidden; }
+.hand-move-bar i { display: block; height: 100%; border-radius: 3px; background: var(--c-bronze-hi); }
+.hand-move.is-wait .hand-move-bar i { background: var(--c-bronze-lo); }
+
+/* ---------- right block: stats ---------- */
+.hand-stats { font-family: var(--f-body); font-size: var(--fs-sm); line-height: 1.4; color: var(--c-text); min-width: 0; }
+.hand-stats h3 { margin: 0; font-size: var(--fs-lg); font-weight: 600; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hand-stats-sub, .hand-stats-res { color: var(--c-muted); font-size: var(--fs-xs); }
+.hand-stats-sub { margin-bottom: 3px; }
+.hand-slots { display: flex; align-items: center; gap: 3px; font-size: var(--fs-xs); color: var(--c-muted); line-height: 1.5; }
+.hand-slots span { width: 2.2em; }
+.hand-gem { display: inline-block; width: 10px; height: 10px; margin: 0 3px; transform: rotate(45deg); border: 1.5px solid var(--c-react); box-sizing: border-box; }
+.hand-gem.is-full { background: var(--c-react); }
+.hand-stats-res { margin-top: 2px; }

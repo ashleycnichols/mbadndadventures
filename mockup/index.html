@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Chronicler · session mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="mockup.css">
+</head>
+<body>
+<div class="mockbar" role="navigation" aria-label="Mockup screens">
+  <span class="mockbar-label">Mockup · made-up data</span>
+  <div class="seg" id="screen-tabs">
+    <button data-screen="player-combat" aria-pressed="true">Player · combat</button>
+    <button data-screen="player-explore" aria-pressed="false">Player · exploring</button>
+    <button data-screen="player-shared" aria-pressed="false">Player · shared laptop</button>
+    <button data-screen="dm-table" aria-pressed="false">DM · table screen</button>
+    <button data-screen="dm-desk" aria-pressed="false">DM · desk screen</button>
+  </div>
+  <span class="mockbar-hint" id="mock-hint"></span>
+</div>
+<div id="app"></div>
+<div id="popover" class="popover" hidden></div>
+<div id="handout" class="handout" hidden></div>
+<script src="mockup.js"></script>
+</body>
+</html>

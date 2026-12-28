@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Hand harness</title>
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../css/theme.css">
+<link rel="stylesheet" href="../../../css/hand.css">
+<style>
+ *{box-sizing:border-box}
+ html,body{height:100%;margin:0}
+ body{overflow:hidden;display:grid;grid-template-rows:auto minmax(0,1fr) auto;color:var(--c-text);font-family:var(--f-body);font-size:16px;
+  background:radial-gradient(70% 60% at 50% 42%,var(--c-ground-hi) 0,#14100C 62%,#080605 100%)}
+ header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 20px}
+ header button,header label{font:inherit;font-size:15px;color:var(--c-text);background:rgba(255,240,210,.05);border:0;border-radius:16px;padding:4px 12px;box-shadow:inset 0 0 0 1px var(--c-line-2);cursor:pointer}
+ header button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--c-bronze-hi)}
+ .table{display:grid;grid-template-columns:200px minmax(0,1fr) 200px;gap:18px;padding:0 22px;min-height:0}
+ .seat{border-radius:18px;background:radial-gradient(110% 90% at 50% 25%,#3d3029 0,#120d0a 78%);box-shadow:inset 0 0 0 1px var(--c-line)}
+ .map{border-radius:22px;background:#060403;display:grid;place-items:center;color:var(--c-faint)}
+ #log{font-size:14px;color:var(--c-muted);padding:0 4px}
+ .hud{position:relative;margin:8px auto 0;width:min(1240px,calc(100% - 40px));height:clamp(176px,25vh,204px);
+  display:grid;grid-template-columns:200px minmax(0,1fr) 190px;align-items:end;gap:14px;padding:0 26px 14px;
+  border-radius:60% 60% 0 0/34% 34% 0 0;background:linear-gradient(180deg,#241B14,#130E0A);
+  box-shadow:inset 0 1px 0 var(--c-bronze),inset 0 2px 0 #0b0806,0 -10px 30px rgba(0,0,0,.5)}
+ .side{align-self:center;padding-top:20px}
+ #bar{height:100%;min-width:0}
+</style></head><body>
+<header><b>Hand harness</b><span id="who"></span>
+ <label><input type="checkbox" id="turn" checked> Their turn</label>
+ <label><input type="checkbox" id="ua"> Action used</label>
+ <label><input type="checkbox" id="ub"> Bonus used</label>
+ <label><input type="checkbox" id="ur"> Reaction used</label>
+ <label>Moved <input type="number" id="mv" value="15" step="5" min="0" style="width:4em"></label>
+ <span id="log"></span></header>
+<div class="table"><div class="seat"></div><div class="map">map</div><div class="seat"></div></div>
+<div class="hud"><div class="side" id="econ"></div><div id="bar"></div><div class="side" id="stats"></div></div>
+
+<script src="../../../js/data.js"></script>
+<script src="../../../js/features-data.js"></script>
+<script src="../../../js/subclass-data.js"></script>
+<script src="../../../js/features.js"></script>
+<script src="../../../js/characters.js"></script>
+<script>
+ // stubs the hand uses from the app
+ var state = { characters: [] };
+ var saves = 0;
+ function save() { saves++; document.getElementById('log').textContent = 'save() called ' + saves + '× · ' + JSON.stringify({ usedSlots: cur().usedSlots, resUsed: cur().resUsed }); }
+ const base = (o) => Object.assign({ tempHp: 0, skillProfs: [], expertise: [], conditions: [], usedSlots: {}, resUsed: {}, deathSaves: { success: 0, fail: 0 }, spells: [], weapons: [] }, o);
+ state.characters = [
+  base({ id: 'sor', name: 'Adelaide', player: 'Lacey', race: 'human', class: 'sorcerer', subclass: 'Draconic Bloodline', level: 3, maxHp: 17, currentHp: 9,
+   stats: { str: 8, dex: 14, con: 14, int: 10, wis: 12, cha: 17 }, weapons: ['dagger'],
+   spells: ['firebolt', 'mage-hand', 'prestidigitation', 'shocking-grasp', 'magic-missile', 'burning-hands', 'shield', 'misty-step', 'thunderwave'], usedSlots: { 1: 1 }, resUsed: { sorcery: 2 } }),
+  base({ id: 'rog', name: 'Szardrin', player: 'Matt', race: 'half-elf', class: 'rogue', subclass: 'Thief', level: 3, maxHp: 15, currentHp: 15,
+   stats: { str: 10, dex: 16, con: 12, int: 12, wis: 13, cha: 14 }, weapons: ['shortsword', 'shortbow', 'dagger'], skillProfs: ['Stealth'], expertise: ['Stealth'] }),
+  base({ id: 'mon', name: 'Hexxus', player: 'Sierra', race: 'tiefling', class: 'monk', subclass: 'Way of the Open Hand', level: 3, maxHp: 17, currentHp: 17,
+   stats: { str: 12, dex: 16, con: 13, int: 10, wis: 15, cha: 8 }, weapons: ['quarterstaff', 'shortsword', 'dart'], resUsed: { ki: 1 } }),
+  base({ id: 'fig', name: 'Brannoc', player: 'Test', race: 'dragonborn', class: 'fighter', subclass: 'Champion', level: 5, maxHp: 44, currentHp: 30,
+   stats: { str: 16, dex: 14, con: 15, int: 10, wis: 12, cha: 10 }, weapons: ['longsword', 'longbow', 'handaxe', 'javelin'] }),
+  base({ id: 'cle', name: 'Ireena', player: 'Test', race: 'hill-dwarf', class: 'cleric', subclass: 'Life Domain', level: 3, maxHp: 27, currentHp: 27,
+   stats: { str: 14, dex: 10, con: 14, int: 10, wis: 16, cha: 12 }, weapons: ['mace'],
+   spells: ['sacred-flame', 'guidance', 'spare-the-dying', 'toll-dead', 'healing-word', 'guiding-bolt', 'shield-of-faith', 'aid'] }),
+  // the app's offline seed stores names, not ids
+  base({ id: 'ade', name: 'Adelaide (seed)', player: 'Lacey', class: 'Sorcerer', race: 'Human', level: 3, maxHp: 14, currentHp: 9, stats: { str: 8, dex: 14, con: 14, int: 10, wis: 12, cha: 17 },
+   spells: ['Fire Bolt', 'Mage Hand', 'Prestidigitation', 'Shocking Grasp', 'Magic Missile', 'Burning Hands', 'Shield', 'Misty Step'], weapons: ['Dagger'] }),
+ ];
+ let curId = 'sor';
+ const used = {};
+ function cur() { return state.characters.find(c => c.id === curId); }
+ const $ = id => document.getElementById(id);
+ function readUsed() { return { action: $('ua').checked, bonus: $('ub').checked, reaction: $('ur').checked, moved: +$('mv').value || 0 }; }
+ function draw() {
+  const c = cur(), u = readUsed(), isTurn = $('turn').checked;
+  $('econ').innerHTML = Hand.economyHTML(c, u, isTurn);
+  $('stats').innerHTML = Hand.statsHTML(c);
+  Hand.render($('bar'), { char: c, isTurn, used: u,
+   onMarkUsed(cost) { const k = { action: 'ua', bonus: 'ub', reaction: 'ur' }[cost]; if (k) $(k).checked = true; draw(); },
+   onUndo(cost) { const k = { action: 'ua', bonus: 'ub', reaction: 'ur' }[cost]; if (k) $(k).checked = false; draw(); },
+   onPlaceArea(card) { $('log').textContent = 'Place area: ' + JSON.stringify(card.area); } });
+ }
+ const who = $('who');
+ state.characters.forEach(c => { const b = document.createElement('button'); b.textContent = c.name + ' (' + c.class + ' ' + c.level + ')'; b.onclick = () => { curId = c.id; [...who.children].forEach(x => x.setAttribute('aria-pressed', x === b)); Hand.close(); draw(); }; b.setAttribute('aria-pressed', c.id === curId); who.appendChild(b); });
+ ['turn', 'ua', 'ub', 'ur', 'mv'].forEach(id => $(id).addEventListener('input', draw));
+</script>
+<script src="../../../js/hand.js"></script>
+<script>draw();</script>
+</body></html>
