@@ -18,9 +18,16 @@
     lastStamp = stamp;
     Object.keys(window.MONSTERS).forEach(k => delete window.MONSTERS[k]);
     Object.assign(window.MONSTERS, (book && book.monsters) || {});
-    Object.keys(window.MONSTERS).forEach(k => { window.MONSTERS[k].id = window.MONSTERS[k].id || k; });
-    let enc = (book && book.encounters) || [];
-    if (!Array.isArray(enc)) enc = Object.values(enc);
+    // Firebase drops empty lists (and turns long lists into keyed objects), so put them back as lists
+    const list = v => Array.isArray(v) ? v : (v && typeof v === 'object' ? Object.values(v) : []);
+    Object.keys(window.MONSTERS).forEach(k => {
+      const m = window.MONSTERS[k];
+      m.id = m.id || k;
+      m.traits = list(m.traits); m.actions = list(m.actions); m.reactions = list(m.reactions);
+      m.stats = Object.assign({ str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, m.stats || {});
+    });
+    let enc = list(book && book.encounters);
+    enc.forEach(e => { e.creatures = list(e.creatures); });
     window.ENCOUNTERS.splice(0, window.ENCOUNTERS.length, ...enc);
     return true;
   }
