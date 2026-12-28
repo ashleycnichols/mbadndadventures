@@ -55,6 +55,8 @@
       if (!window._fakeMode || !Session.isDM() || BookData.loaded()) return;
       const get = f => fetch('private/' + f).then(r => r.ok ? r.json() : null).catch(() => null);
       get('curse-of-strahd.json').then(d => d || get('death-house.json')).then(d => { if (d && !BookData.loaded()) BookData.importData(d); });
+      // room text (dm/rooms), only if the campaign has none yet
+      if (!(Session.get('dm') || {}).rooms) get('cos-rooms.json').then(d => { if (d) Session.setDM('rooms', d); });
     });
   }
 

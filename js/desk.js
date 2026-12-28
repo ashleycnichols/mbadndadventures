@@ -91,6 +91,9 @@
     encChap: localStorage.getItem('chronicler_desk_chap') || '',   // chapter shown in the fight list
     encQ: '',              // fight search text (searches every chapter)
     hideDone: localStorage.getItem('chronicler_desk_hidedone') === '1',
+    midView: null, midViewAt: null,   // 'rooms' | 'tracker' chosen by hand, and whether combat was on then
+    roomId: null,          // room open in the Room view
+    roomQ: '',             // jump box text
   };
   function flash(msg) { U.flash = msg; clearTimeout(U.flashT); U.flashT = setTimeout(() => { U.flash = ''; schedule(); }, 6000); schedule(); }
 
@@ -737,6 +740,68 @@
     return s ? `<span class="dk-muted">Bag: ${h(s)}</span>` : '';
   }
 
+  // ---------- rooms: the book's area text for the map the players see (dm/rooms) ----------
+  function roomsAll() {
+    const r = dm().rooms;
+    if (!r) return [];
+    if (r === roomsAll._src) return roomsAll._list;
+    roomsAll._src = r;
+    roomsAll._list = Object.values(r).filter(x => x && x.code).sort((a, b) => (a.n ?? 0) - (b.n ?? 0));
+    roomsAll._byCode = new Map(roomsAll._list.map(x => [x.code.toLowerCase(), x]));
+    return roomsAll._list;
+  }
+  const roomByCode = c => { roomsAll(); return (roomsAll._byCode && roomsAll._byCode.get(String(c || '').toLowerCase())) || null; };
+  const roomById = id => roomsAll().find(x => x.id === id) || null;
+  const roomsOnMap = id => roomsAll().filter(x => (x.maps || []).includes(id));
+  function midView() {
+    const on = !!combat().on;
+    if (U.midView && U.midViewAt === on) return U.midView;
+    return on ? 'tracker' : 'rooms';
+  }
+  // "area K24" in the text becomes a link to that room (same chapter letter only)
+  function roomText(s, room) {
+    const pre = room.code.replace(/\d.*$/, '');
+    return h(s).replace(/\b([A-Z]\d{1,2}[a-z]?)\b/g, (m, code) => {
+      const r = code.charAt(0) === pre && roomByCode(code);
+      return r && r.id !== room.id ? `<button type="button" class="dk-rlink" data-act="room" data-id="${h(r.id)}" title="${h(r.title)}">${m}</button>` : m;
+    });
+  }
+  function roomsHTML() {
+    const all = roomsAll();
+    const live = mapById(state.activeMapId);
+    const tabs = '';
+    if (!all.length) return `<section class="dk-sec dk-rooms" data-key="rooms">${tabs}<p class="dk-empty">No room text loaded yet.</p></section>`;
+    const q = U.roomQ.trim().toLowerCase();
+    const here = live ? roomsOnMap(live.id) : [];
+    const hit = r => r.code.toLowerCase().startsWith(q) || r.code.replace(/^DH/, '').toLowerCase().startsWith(q) || r.title.toLowerCase().includes(q);
+    const list = q ? here.filter(hit).concat(all.filter(r => !here.includes(r) && hit(r))).slice(0, 60) : here;
+    if (U.roomMap !== state.activeMapId) { U.roomMap = state.activeMapId; U.roomId = null; U.roomPinned = false; }
+    let room = roomById(U.roomId);
+    if (!room || (!q && live && !(room.maps || []).includes(live.id) && !U.roomPinned)) room = here[0] || null;
+    const idx = room ? here.indexOf(room) : -1;
+    const chips = list.map(r => `<button type="button" class="dk-rchip${room && r.id === room.id ? ' on' : ''}" data-act="room" data-id="${h(r.id)}" title="${h(r.title)}" aria-pressed="${!!room && r.id === room.id}">${h(r.code.replace(/^DH/, ''))}${q ? `<small>${h(r.title)}</small>` : ''}</button>`).join('');
+    const body = room ? room.paras.map(p => p.t === 'read' ? `<blockquote class="dk-read">${roomText(p.s, room)}</blockquote>`
+      : p.t === 'sub' ? `<h4 class="dk-rsub">${h(p.s)}</h4>`
+      : p.t === 'side' ? `<p class="dk-rside">${roomText(p.s, room)}</p>`
+      : `<p>${roomText(p.s, room)}</p>`).join('') : '';
+    return `<section class="dk-sec dk-rooms" data-key="rooms">
+      ${tabs}
+      <header class="dk-head"><h2>Rooms</h2><span class="dk-sub">${live ? h(live.name) : 'No map shown'}</span><span class="dk-grow"></span>
+        <input class="dk-rjump" data-roomjump value="${h(U.roomQ)}" placeholder="Jump: K27 or a name" aria-label="Jump to a room by its number or name" autocomplete="off" spellcheck="false"></header>
+      <div class="dk-rchips" data-key="rchips">${chips || `<p class="dk-empty">${q ? 'No room matches that.' : 'No rooms in the book for this map.'}</p>`}</div>
+      ${room ? `<article class="dk-room" data-key="room-${h(room.id)}">
+        <header class="dk-rhead"><h3><span class="dk-rcode">${h(room.code.replace(/^DH/, ''))}</span> ${h(room.title)}</h3><span class="dk-grow"></span>
+          ${idx >= 0 ? `${btn('room-prev', '‹ Prev', `${idx > 0 ? '' : 'disabled'} data-id="${h(here[idx - 1]?.id || '')}"`, 'small')}${btn('room-next', 'Next ›', `${idx < here.length - 1 ? '' : 'disabled'} data-id="${h(here[idx + 1]?.id || '')}"`, 'small')}` : ''}</header>
+        <div class="dk-rbody">${body}<p class="dk-rmeta">${h(room.chapter)} · book page ${h(room.page)}</p></div></article>` : ''}
+    </section>`;
+  }
+  function midTabsHTML() {
+    const v = midView();
+    return `<div class="dk-midtabs" role="tablist" aria-label="Middle panel" data-key="midtabs">
+      <button type="button" role="tab" data-act="mid-view" data-view="rooms" aria-selected="${v === 'rooms'}">Room</button>
+      <button type="button" role="tab" data-act="mid-view" data-view="tracker" aria-selected="${v === 'tracker'}">Combat tracker${combat().on ? ' · live' : ''}</button></div>`;
+  }
+
   function deskHTML() {
     return `<div class="dk" data-key="dk">
       ${topbarHTML()}
@@ -749,8 +814,8 @@
           <section class="dk-sec dk-notes" data-key="notes"><header class="dk-head"><h2>Notes</h2><span class="dk-sub dk-saved" data-key="saved">${U.notesSaved ? 'Saved' : ''}</span></header>
             <textarea class="dk-notes-ta" data-notes aria-label="DM notes (only you see these)" placeholder="Only you see these.">${h(U.notesDraft !== null ? U.notesDraft : (dm().notes || ''))}</textarea></section>
         </div>
-        <div class="dk-col dk-mid" data-key="mid">
-          ${trackerHTML()}
+        <div class="dk-col dk-mid${midView() === 'rooms' ? ' is-rooms' : ''}" data-key="mid">
+          ${midTabsHTML()}${midView() === 'rooms' ? roomsHTML() : trackerHTML()}
           <div id="desk-dice" class="dk-mount dk-dice" data-mount data-key="dice"></div>
         </div>
         <div class="dk-col dk-right" data-key="right">
@@ -844,6 +909,12 @@
           case 'prep-map': prepareMap(id); break;
           case 'show-map': showMap(id); break;
           case 'load-setup': loadSetup(id); break;
+          case 'room': case 'room-prev': case 'room-next':
+            if (id) { U.roomId = id; const r = roomById(id); const live = state.activeMapId; U.roomPinned = !!(r && live && !(r.maps || []).includes(live)); }
+            if (a.dataset.act === 'room' && U.roomQ) U.roomQ = '';
+            { const b = root.querySelector('.dk-rbody'); if (b) b.scrollTop = 0; }
+            break;
+          case 'mid-view': U.midView = a.dataset.view; U.midViewAt = !!combat().on; break;
           case 'map-picker': openMapPicker(a); return;
           case 'start-combat': startCombat(); break;
           case 'end-combat': endCombat(); break;
@@ -873,6 +944,17 @@
       if (e.key === 'Enter' && t.matches('.dk-init')) { e.preventDefault(); applyInit(t.dataset.init, t.value); schedule(); return; }
       if (e.key === 'Escape' && t.matches('.dk-dmg,.dk-init')) { const r = allRows().find(x => x.key === (t.dataset.dmg || t.dataset.init)); if (r) t.value = t.matches('.dk-dmg') ? r.dmgText : (r.init ?? ''); t.blur(); return; }
       if ((e.key === 'Enter' || e.key === ' ') && t.matches('[data-row]')) { e.preventDefault(); U.selKey = t.dataset.row; schedule(); }
+      if (t.matches('[data-roomjump]')) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          const q = t.value.trim().toLowerCase();
+          const live = roomsOnMap(state.activeMapId);
+          const r = live.find(x => x.code.toLowerCase() === q || x.code.replace(/^DH/, '').toLowerCase() === q) || roomByCode(q) || roomByCode('dh' + q) || roomsAll().find(x => x.code.toLowerCase().startsWith(q)) || roomsAll().find(x => x.title.toLowerCase().includes(q));
+          if (r) { U.roomId = r.id; U.roomPinned = !(r.maps || []).includes(state.activeMapId); U.roomQ = ''; t.value = ''; }
+          else flash('No room called "' + t.value + '".');
+          schedule();
+        } else if (e.key === 'Escape') { U.roomQ = ''; t.value = ''; schedule(); }
+      }
     });
     root.addEventListener('change', e => {
       const t = e.target;
@@ -889,6 +971,7 @@
     // between never puts the old text back; saved 600 ms after typing stops, or at once on leaving the box
     root.addEventListener('input', e => {
       if (e.target.matches('[data-encq]')) { U.encQ = e.target.value; schedule(); return; }
+      if (e.target.matches('[data-roomjump]')) { U.roomQ = e.target.value; schedule(); return; }
       if (!e.target.matches('[data-notes]')) return;
       U.notesDraft = e.target.value; U.notesSaved = false; clearTimeout(notesT);
       notesT = setTimeout(saveNotes, 600);
