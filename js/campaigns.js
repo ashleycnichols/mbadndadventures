@@ -143,7 +143,8 @@ function createCampaign() {
 function listenCampaignInfo(id) {
   if (_campaignInfoOff) _campaignInfoOff();
   _campaignInfoOff = window.fbOn ? window.fbOn('campaignIndex/' + id, info => {
-    if (!info && state.currentUser?.isDM) {
+    // never list the offline test campaign on the real login screen
+    if (!info && state.currentUser?.isDM && id !== 'test-rework' && !/[?&]fake=/.test(location.search)) {
       // Campaign not listed yet (the original one): add it so it shows at login
       window.fbSet('campaignIndex/' + id, { name: campaignName(id), createdAt: Date.now() });
     }
