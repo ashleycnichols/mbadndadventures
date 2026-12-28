@@ -6,19 +6,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>The Chronicler — DnD Campaign Platform</title>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700&family=Cinzel:wght@400;600;700&family=Crimson+Pro:ital,wght@0,300;0,400;0,600;1,300;1,400&family=EB+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&display=swap" rel="stylesheet">
-<script src="js/dev-fake.js?v=20261228-6"></script>
+<script src="js/dev-fake.js?v=20261228-7"></script>
 <script>
   // Real Firebase unless the page was opened with ?fake=1 (offline test mode, js/dev-fake.js)
-  if (!window._fakeMode) { const s = document.createElement('script'); s.type = 'module'; s.src = 'js/firebase.js?v=20261228-6'; document.head.appendChild(s); }
+  if (!window._fakeMode) { const s = document.createElement('script'); s.type = 'module'; s.src = 'js/firebase.js?v=20261228-7'; document.head.appendChild(s); }
 </script>
-<link rel="stylesheet" href="css/styles.css?v=20261228-6">
-<link rel="stylesheet" href="css/theme.css?v=20261228-6">
-<link rel="stylesheet" href="css/table.css?v=20261228-6">
-<link rel="stylesheet" href="css/hand.css?v=20261228-6">
-<link rel="stylesheet" href="css/map-tools.css?v=20261228-6">
-<link rel="stylesheet" href="css/desk.css?v=20261228-6">
-<link rel="stylesheet" href="css/media.css?v=20261228-6">
-<link rel="stylesheet" href="css/extras.css?v=20261228-6">
+<link rel="stylesheet" href="css/styles.css?v=20261228-7">
+<link rel="stylesheet" href="css/theme.css?v=20261228-7">
+<link rel="stylesheet" href="css/table.css?v=20261228-7">
+<link rel="stylesheet" href="css/hand.css?v=20261228-7">
+<link rel="stylesheet" href="css/map-tools.css?v=20261228-7">
+<link rel="stylesheet" href="css/desk.css?v=20261228-7">
+<link rel="stylesheet" href="css/media.css?v=20261228-7">
+<link rel="stylesheet" href="css/extras.css?v=20261228-7">
 <script>
   // Apply this device's theme before the page draws (light unless dark was chosen)
   document.documentElement.dataset.theme = localStorage.getItem('chronicler_theme') || 'light';
@@ -73,11 +73,9 @@
       <button class="nav-tab" id="table-tab" onclick="showPanel('table',this)">Table</button>
       <button class="nav-tab dm-only" id="desk-tab" onclick="showPanel('desk',this)">Desk</button>
       <button class="nav-tab active" onclick="showPanel('characters',this)">Characters</button>
-      <button class="nav-tab" id="map-tab" onclick="showPanel('map',this)">Battle Map</button>
-      <button class="nav-tab" id="party-tab" onclick="showPanel('party',this)" style="display:none">⚔ Party</button>
-      <button class="nav-tab" id="combat-tab" onclick="showPanel('combat',this)" style="display:none">🛡 Combat</button>
+      <button class="nav-tab dm-only" id="map-tab" onclick="showPanel('map',this)" title="Upload and prepare maps, tokens and the token library">Maps</button>
+      <button class="nav-tab" id="party-tab" onclick="showPanel('party',this)" style="display:none">Party</button>
       <button class="nav-tab" id="sheet-tab" onclick="showPanel('sheet',this)" style="display:none">My Sheet</button>
-      <button class="nav-tab" id="quick-tab" onclick="showPanel('quick',this)" style="display:none">Quick View</button>
       <button class="nav-tab dm-only" id="workshop-tab" onclick="showPanel('workshop',this)">Monsters</button>
       <button class="nav-tab" id="settings-tab" onclick="showPanel('settings',this)">Settings</button>
     </div>
@@ -242,16 +240,6 @@
       <div id="party-content"></div>
     </div>
 
-    <!-- COMBAT VIEW (DM only): everyone at a glance -->
-    <div class="panel" id="panel-combat">
-      <div id="combat-content"></div>
-    </div>
-
-    <!-- QUICK VIEW (players, Roll20 campaigns): compact sheet to keep beside Roll20 -->
-    <div class="panel" id="panel-quick">
-      <div id="quick-content" style="max-width:440px;margin:0 auto;padding:0.75rem"></div>
-    </div>
-
     <!-- SETTINGS PANEL -->
     <div class="panel" id="panel-settings">
       <div class="char-sheet" style="max-width:500px">
@@ -262,10 +250,6 @@
             <label class="form-label">Campaign name</label>
             <input class="parchment-input" id="campaign-name-input" type="text">
           </div>
-          <label style="display:flex;align-items:flex-start;gap:0.5rem;font-size:0.9rem;margin-bottom:0.75rem;cursor:pointer">
-            <input type="checkbox" id="campaign-roll20-toggle" style="margin-top:0.25rem">
-            <span><strong>Maps are in Roll20.</strong> <span style="color:var(--text-muted)">Hides the Battle Map for everyone. Players get a compact Quick View to keep beside Roll20.</span></span>
-          </label>
           <button class="btn-primary btn-gold" style="width:auto;padding:0.6rem 1.4rem" onclick="saveCampaignSettings()">Save Campaign Settings</button>
           <div id="campaign-settings-msg" style="margin-top:0.5rem;font-style:italic;font-size:0.85rem;color:var(--green-health);min-height:1.2em"></div>
           <hr style="margin:1.5rem 0;border:none;border-top:1px solid var(--border)">
@@ -322,38 +306,38 @@
   </div>
 </div>
 
-<script src="js/data.js?v=20261228-6"></script>
-<script src="js/features-data.js?v=20261228-6"></script>
-<script src="js/subclass-data.js?v=20261228-6"></script>
-<script src="js/features.js?v=20261228-6"></script>
-<script src="js/choices-data.js?v=20261228-6"></script>
-<script src="js/choices.js?v=20261228-6"></script>
-<script src="js/items-data.js?v=20261228-6"></script>
-<script src="js/items.js?v=20261228-6"></script>
-<script src="js/state.js?v=20261228-6"></script>
-<script src="js/persistence.js?v=20261228-6"></script>
-<script src="js/campaigns.js?v=20261228-6"></script>
-<script src="js/login.js?v=20261228-6"></script>
-<script src="js/navigation.js?v=20261228-6"></script>
-<script src="js/party.js?v=20261228-6"></script>
-<script src="js/combat.js?v=20261228-6"></script>
-<script src="js/characters.js?v=20261228-6"></script>
-<script src="js/creator.js?v=20261228-6"></script>
-<script src="js/sheet.js?v=20261228-6"></script>
-<script src="js/levelup.js?v=20261228-6"></script>
-<script src="js/map.js?v=20261228-6"></script>
-<script src="js/settings.js?v=20261228-6"></script>
-<script src="js/utils.js?v=20261228-6"></script>
+<script src="js/data.js?v=20261228-7"></script>
+<script src="js/features-data.js?v=20261228-7"></script>
+<script src="js/subclass-data.js?v=20261228-7"></script>
+<script src="js/features.js?v=20261228-7"></script>
+<script src="js/choices-data.js?v=20261228-7"></script>
+<script src="js/choices.js?v=20261228-7"></script>
+<script src="js/items-data.js?v=20261228-7"></script>
+<script src="js/items.js?v=20261228-7"></script>
+<script src="js/state.js?v=20261228-7"></script>
+<script src="js/persistence.js?v=20261228-7"></script>
+<script src="js/campaigns.js?v=20261228-7"></script>
+<script src="js/login.js?v=20261228-7"></script>
+<script src="js/navigation.js?v=20261228-7"></script>
+<script src="js/party.js?v=20261228-7"></script>
+<script src="js/combat.js?v=20261228-7"></script>
+<script src="js/characters.js?v=20261228-7"></script>
+<script src="js/creator.js?v=20261228-7"></script>
+<script src="js/sheet.js?v=20261228-7"></script>
+<script src="js/levelup.js?v=20261228-7"></script>
+<script src="js/map.js?v=20261228-7"></script>
+<script src="js/settings.js?v=20261228-7"></script>
+<script src="js/utils.js?v=20261228-7"></script>
 <script src="https://unpkg.com/@daily-co/daily-js"></script>
-<script src="js/session.js?v=20261228-6"></script>
-<script src="js/encounters-data.js?v=20261228-6"></script>
-<script src="js/workshop.js?v=20261228-6"></script>
-<script src="js/hand.js?v=20261228-6"></script>
-<script src="js/table.js?v=20261228-6"></script>
-<script src="js/desk.js?v=20261228-6"></script>
-<script src="js/video.js?v=20261228-6"></script>
-<script src="js/music.js?v=20261228-6"></script>
-<script src="js/dice.js?v=20261228-6"></script>
-<script src="js/handouts.js?v=20261228-6"></script>
+<script src="js/session.js?v=20261228-7"></script>
+<script src="js/encounters-data.js?v=20261228-7"></script>
+<script src="js/workshop.js?v=20261228-7"></script>
+<script src="js/hand.js?v=20261228-7"></script>
+<script src="js/table.js?v=20261228-7"></script>
+<script src="js/desk.js?v=20261228-7"></script>
+<script src="js/video.js?v=20261228-7"></script>
+<script src="js/music.js?v=20261228-7"></script>
+<script src="js/dice.js?v=20261228-7"></script>
+<script src="js/handouts.js?v=20261228-7"></script>
 </body>
 </html>

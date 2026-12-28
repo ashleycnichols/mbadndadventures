@@ -2,7 +2,7 @@
 // CAMPAIGNS
 // ============================================================
 // Each campaign has its own characters, maps, DM passphrase and settings.
-// The list shown at login lives at campaignIndex/<id> = { name, createdAt, roll20Map }.
+// The list shown at login lives at campaignIndex/<id> = { name, createdAt, dailyRoom, logo, logoMark }.
 // Only someone with the master passphrase can create a campaign.
 
 let campaignInfo = {};      // settings of the campaign we're in
@@ -159,7 +159,6 @@ function listenCampaignInfo(id) {
   applyCampaignInfo();
 }
 
-function isRoll20Mode() { return !!campaignInfo?.roll20Map; }
 
 function applyCampaignInfo() {
   const title = document.querySelector('.top-bar-title');
@@ -179,27 +178,16 @@ function applyCampaignInfo() {
     if (icon.getAttribute('href') !== campaignInfo.logoMark) icon.href = campaignInfo.logoMark;
   } else if (icon) icon.remove();
   document.title = (campaignInfo.name ? campaignInfo.name + ' · ' : '') + 'The Chronicler';
-  const roll20 = isRoll20Mode();
-  const isDM = state.currentUser?.isDM;
-  const mapTab = document.getElementById('map-tab');
-  if (mapTab) mapTab.style.display = roll20 ? 'none' : '';
-  const quickTab = document.getElementById('quick-tab');
-  if (quickTab) quickTab.style.display = roll20 && !isDM ? '' : 'none';
-  if (roll20 && document.getElementById('panel-map')?.classList.contains('active')) {
-    showPanel(isDM ? 'combat' : 'quick');
-  }
   // Settings form
   const n = document.getElementById('campaign-name-input');
   if (n && document.activeElement !== n) n.value = campaignInfo.name || '';
-  const r = document.getElementById('campaign-roll20-toggle');
-  if (r) r.checked = roll20;
 }
 
 function saveCampaignSettings() {
   if (!state.currentUser?.isDM) return;
   const name = document.getElementById('campaign-name-input').value.trim() || campaignInfo.name;
-  const roll20Map = document.getElementById('campaign-roll20-toggle').checked;
-  campaignInfo = { ...campaignInfo, name, roll20Map };
+  campaignInfo = { ...campaignInfo, name };
+  delete campaignInfo.roll20Map;   // the old "maps are in Roll20" switch is gone
   window.fbSet && window.fbSet('campaignIndex/' + state.campaignId, JSON.parse(JSON.stringify(campaignInfo)));
   applyCampaignInfo();
   const msg = document.getElementById('campaign-settings-msg');

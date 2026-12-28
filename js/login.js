@@ -75,7 +75,6 @@ function _launchApp() {
   document.getElementById('sheet-tab').style.display = isDM ? 'none' : 'block';
   document.getElementById('party-tab').style.display = isDM ? 'block' : 'none';
   document.querySelectorAll('.dm-only').forEach(el => { el.style.display = isDM ? '' : 'none'; });
-  document.getElementById('combat-tab').style.display = isDM ? 'block' : 'none';
   campaignInfo = { name: campaignName(state.campaignId) };
   applyCampaignInfo();
 

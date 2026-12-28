@@ -819,6 +819,8 @@ function toggleGrid(el) {
 }
 
 function effectiveShowGrid() {
+  // a map can switch its grid off (map.showGrid === false): drawn in 3D, or an overview with no 5 ft squares
+  if (viewedMap()?.showGrid === false) return false;
   if (state.currentUser?.isDM) return state.showGrid;
   const pref = localStorage.getItem('chronicler_player_grid');
   return pref === 'on' ? true : pref === 'off' ? false : state.showGrid;
