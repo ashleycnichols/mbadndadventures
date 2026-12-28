@@ -172,6 +172,8 @@
   // ---------- joining ----------
   async function join(url) {
     if (isDesk() || !window.Session) return;
+    // a phone is a companion screen: no video there (js/phone.js joins again if the screen grows)
+    if (window.Phone && Phone.active()) { await leave(); return; }
     if (!url) { await leave(); return; }
     if (call && roomUrl === url && (status === 'joined' || status === 'joining')) return;
     await leave();

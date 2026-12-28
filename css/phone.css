@@ -1,0 +1,114 @@
+/* ============================================================
+   PHONE COMPANION (js/phone.js sets html.phone: a player on a
+   screen under 700px). The Table becomes one scrolling column:
+   character card, turn order, the hand or sheet strip, dice.
+   No seats, no video, no map.
+   ============================================================ */
+
+/* app top bar: brand on its own line, tabs underneath, smaller */
+html.phone #app > .top-bar { flex-shrink: 0; flex-wrap: wrap; height: auto; padding: 6px 12px 0; gap: 4px 10px; min-height: 0; }
+html.phone #app > .top-bar > .nav-tabs { order: 3; }
+html.phone .top-bar-title { font-size: var(--fs-lg); }
+html.phone .top-bar-logo { height: 26px; }
+html.phone .nav-tabs { width: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+html.phone .nav-tab { min-height: 40px; padding: 0 .7rem; font-size: var(--fs-sm); white-space: nowrap; }
+html.phone .main-content { padding: 0; }
+
+/* the table becomes a scrolling column */
+html.phone #panel-table .tbl { display: flex; flex-direction: column; overflow-y: auto; overflow-x: hidden; padding-bottom: 24px; -webkit-overflow-scrolling: touch; }
+html.phone #panel-table .tbl > * { flex-shrink: 0; }
+html.phone #panel-table .tbl-table,
+html.phone #panel-table .seat-video { display: none !important; }
+
+/* table top bar: buttons wrap, video buttons go */
+html.phone #panel-table .tbl-top { height: auto; flex-wrap: wrap; padding: 8px 12px; gap: 6px 10px; }
+html.phone #panel-table .tbl-top::after { left: 4%; right: 4%; }
+html.phone #panel-table .tbl-place { width: 100%; white-space: normal; }
+html.phone #panel-table .tbl-grow { display: none; }
+html.phone #panel-table .tbl-btns { flex-wrap: wrap; width: 100%; }
+html.phone #panel-table .tbl-btns [data-tb^="video-"] { display: none; }
+html.phone #panel-table .tbl-btn { min-height: 36px; }
+
+/* turn order: one row you can swipe */
+html.phone #panel-table .tbl-deal { justify-content: flex-start; overflow-x: auto; padding: 8px 12px 4px; gap: 10px; scrollbar-width: none; }
+html.phone #panel-table .tbl-deal:empty { display: none; }
+
+/* ---------- character card ---------- */
+.ph-card { margin: 10px 12px 0; padding: 12px 14px; border-radius: var(--r-lg); background: linear-gradient(180deg, var(--c-surface-2), var(--c-surface)); box-shadow: inset 0 0 0 1px var(--c-line-2), inset 0 1px 0 var(--c-bronze), var(--shadow-1); display: flex; flex-direction: column; gap: 10px; }
+.ph-card[hidden] { display: none; }
+.ph-who { display: flex; align-items: center; gap: 12px; }
+.ph-port { width: 52px; height: 52px; border-radius: 50%; flex: none; overflow: hidden; display: grid; place-items: center; background: var(--c-inset); box-shadow: 0 0 0 2px var(--c, var(--c-bronze-hi)); font-weight: 600; }
+.ph-port img { width: 100%; height: 100%; object-fit: cover; }
+.ph-name { display: flex; flex-direction: column; min-width: 0; }
+.ph-name b { font-size: var(--fs-xl); font-weight: 600; line-height: 1.1; }
+.ph-name small { color: var(--c-muted); font-size: var(--fs-sm); }
+.ph-hp-t { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.ph-hp-t b { font-size: 1.9rem; font-weight: 600; font-variant-numeric: lining-nums tabular-nums; line-height: 1; }
+.ph-hp-t b small { font-size: var(--fs-md); color: var(--c-muted); font-weight: 400; }
+.ph-temp { color: var(--c-bonus); font-size: var(--fs-sm); }
+.ph-bar { height: 8px; margin-top: 6px; border-radius: 4px; background: var(--c-inset); overflow: hidden; }
+.ph-bar i { display: block; height: 100%; background: #6f9a4f; border-radius: 4px; }
+.ph-hp.low .ph-bar i { background: #c98a2e; }
+.ph-hp.down b { color: var(--c-fire); }
+.ph-ds { margin: 6px 0 0; color: var(--c-muted); font-size: var(--fs-sm); }
+.ph-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(58px, 1fr)); gap: 6px; }
+.ph-stats span { display: flex; flex-direction: column; align-items: center; padding: 6px 2px; border-radius: var(--r-sm); background: rgba(0,0,0,.25); }
+.ph-stats small { font-size: var(--fs-xs); color: var(--c-muted); }
+.ph-stats b { font-size: var(--fs-lg); font-weight: 600; }
+.ph-stats b i { font-style: normal; font-size: var(--fs-xs); color: var(--c-muted); font-weight: 400; }
+.ph-conds { display: flex; flex-wrap: wrap; gap: 6px; }
+.ph-conds span { padding: 3px 10px; border-radius: var(--r-pill); background: color-mix(in srgb, var(--c-fire) 18%, transparent); box-shadow: inset 0 0 0 1px var(--c-fire); font-size: var(--fs-sm); }
+.ph-hpform { display: flex; gap: 6px; }
+.ph-hpform input { flex: 1; min-width: 0; height: 40px; border: 0; border-radius: var(--r-sm); padding: 0 10px; background: var(--c-inset); color: var(--c-text); font: inherit; font-size: var(--fs-lg); }
+.ph-btn { height: 40px; padding: 0 14px; border: 1px solid var(--c-line-2); border-radius: var(--r-sm); background: var(--c-surface-3); color: var(--c-text); font: inherit; cursor: pointer; }
+.ph-btn[data-hp="1"] { border-color: #6f9a4f; }
+.ph-btn[data-hp="-1"] { border-color: var(--c-fire); }
+
+/* ---------- the HUD: stacked, no arch ---------- */
+html.phone #panel-table .tbl-hud,
+html.phone #panel-table .tbl-hud.explore,
+html.phone #panel-table .tbl-hud.combat,
+html.phone #panel-table .tbl-hud.empty {
+  width: auto; height: auto; margin: 10px 12px 0; padding: 12px; display: flex; flex-direction: column; align-items: stretch; gap: 10px;
+  border-radius: var(--r-lg); background: linear-gradient(180deg, var(--c-surface-2), var(--c-surface));
+  box-shadow: inset 0 0 0 1px var(--c-line-2), var(--shadow-1);
+}
+html.phone #panel-table .tbl-hud::before { display: none; }
+html.phone #panel-table .tbl-hud-l,
+html.phone #panel-table .tbl-hud-r { padding-top: 0; }
+html.phone #panel-table .tbl-hud-m { height: auto; padding-top: 0; flex-direction: column; align-items: stretch; }
+/* the character card already shows name, HP and AC */
+html.phone #panel-table .tbl-hud.explore .tbl-hud-l > .tbl-head,
+html.phone #panel-table .tbl-hud.explore .tbl-hud-l > .tbl-sub,
+html.phone #panel-table .tbl-quick { display: none; }
+html.phone #panel-table .tbl-tabs { align-self: stretch; overflow-x: auto; }
+html.phone #panel-table .tbl-tabs button { flex: 1; justify-content: center; height: 34px; }
+html.phone #panel-table .tbl-bag { align-self: stretch; justify-content: center; min-height: 40px; font-size: var(--fs-md); }
+
+/* cards: wrap in rows of four instead of one long bar */
+html.phone #panel-table .tbl-hand { height: auto; }
+html.phone #panel-table .tbl-hand.hand-bar { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; height: auto; padding-top: 4px; align-items: stretch; }
+html.phone #panel-table .tbl-hand .hand-card { height: 132px; max-height: none; transform: none; }
+/* initiative ask sits in the flow, not floating */
+html.phone #panel-table .tbl-initask { position: static; transform: none; white-space: normal; flex-wrap: wrap; justify-content: center; border-radius: var(--r-lg); margin-bottom: 8px; order: -1; }
+
+/* exploring: abilities in a 3×2 grid, skills underneath */
+html.phone #panel-table .tbl-strip { flex-direction: column; align-items: stretch; height: auto; gap: 12px; padding-top: 0; }
+html.phone #panel-table .tbl-abil { grid-template-columns: repeat(3, 1fr); }
+html.phone #panel-table .tbl-skills { min-width: 0; }
+html.phone #panel-table .tbl-sklist { flex-wrap: wrap; }
+
+/* card details: a sheet from the bottom of the screen */
+html.phone .hand-pop { left: 8px !important; right: 8px; width: auto !important; bottom: 8px !important; top: auto !important; max-height: 72vh !important; }
+
+/* ---------- dice ---------- */
+.ph-dice { margin: 10px 12px 0; padding: 12px; border-radius: var(--r-lg); background: linear-gradient(180deg, var(--c-surface-2), var(--c-surface)); box-shadow: inset 0 0 0 1px var(--c-line-2), var(--shadow-1); }
+.ph-h { margin: 0 0 8px; font-size: var(--fs-lg); font-weight: 600; font-family: var(--f-body); }
+html:not(.phone) .ph-card, html:not(.phone) .ph-dice { display: none; }
+
+/* the bag: coins wrap instead of running off the side (any narrow screen) */
+@media (max-width: 700px) {
+  .it-bag .it-coin-row { grid-template-columns: repeat(2, auto); }
+  .it-bag .it-coin-form { display: flex; min-width: 0; max-width: 100%; gap: 6px; }
+  .it-bag .it-coin-form input { width: auto; min-width: 0; flex: 1 1 auto; }
+}
