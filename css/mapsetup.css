@@ -81,7 +81,7 @@
 /* creatures */
 .ms-opts { display: flex; align-items: center; gap: 0.3rem; flex-wrap: wrap; margin-bottom: 0.6rem; }
 .ms-opts .ms-fine-label { min-width: 0; margin-right: 0.15rem; }
-.ms-opts .ms-check { margin: 0 0 0 auto; }
+.ms-opts .ms-check { flex-basis: 100%; margin: 0.4rem 0 0; }
 .ms-qty { width: 2.6rem; text-align: center; padding: 0.3rem 0.1rem; border-radius: var(--r-sm); border: 1px solid var(--c-line-2); background: var(--c-surface-3); color: var(--c-text); font: inherit; -moz-appearance: textfield; }
 .ms-qty::-webkit-inner-spin-button { -webkit-appearance: none; }
 
