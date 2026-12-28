@@ -424,7 +424,7 @@
       const w = host();
       // the DM clicks on the map: in the table window that opened this desk, else on this window's table panel
       const back = w === window && !!document.querySelector('#panel-desk.active');
-      if (w === window && typeof showPanel === 'function') showPanel('table');
+      if (w === window && !how.here && typeof showPanel === 'function') showPanel('table');
       if (w !== window) { try { w.focus(); } catch (e) { /* ignore */ } }
       // one entry per creature (spares too) so the returned token ids line up with the slots
       const perSlot = slots.map(s => ({ monsterId: s.monsterId, count: 1, hiddenAtStart: true }));
@@ -439,7 +439,7 @@
         const ret = MV.placeSetup(perSlot, opts);
         if (ret && typeof ret.then === 'function') ret.then(got, () => got([]));
         else got(ret);
-        flash('Click on the map in the Table screen to drop the creatures (hidden). Esc cancels.');
+        flash(how.here ? 'Click on the map to drop the creatures (hidden). Esc cancels.' : 'Click on the map in the Table screen to drop the creatures (hidden). Esc cancels.');
       } catch (e) { console.warn('placeSetup failed', e); fill([]); }
     } else {
       fill([]);
@@ -951,8 +951,8 @@
     return `<div class="dk-drawer-in">
       <header><h3>${ic('map')}Maps</h3><span class="dk-hint">Players see ${h(liveMap ? liveMap.name : 'no map')}</span><span class="dk-grow"></span>
         <button type="button" class="dk-x" data-close aria-label="Close maps">${ic('x')}</button></header>
-      <div class="dk-dbody">${maps().length ? `<label class="dk-msel"><span>Map</span><select data-mapsel aria-label="Choose a map">${opts}</select></label>${card}` : '<p class="dk-empty">No maps yet. Upload one in the Maps tab.</p>'}</div>
-      <footer><button type="button" class="dk-btn small" data-manage>${ic('map')}Manage maps</button><span class="dk-hint">Upload and edit maps in the Maps tab.</span></footer></div>`;
+      <div class="dk-dbody">${maps().length ? `<label class="dk-msel"><span>Map</span><select data-mapsel aria-label="Choose a map">${opts}</select></label>${card}` : '<p class="dk-empty">No maps yet. Upload one in the Map Setup tab.</p>'}</div>
+      <footer><button type="button" class="dk-btn small" data-manage>${ic('map')}Manage maps</button><span class="dk-hint">Upload and edit maps in the Map Setup tab.</span></footer></div>`;
   }
   function renderDrawer() {
     if (!drawerEl) return;
@@ -1012,5 +1012,9 @@
     document.addEventListener('DOMContentLoaded', () => setTimeout(ensure, 0));
   }
 
-  window.Desk = { render: schedule, startCombat, endCombat, nextTurn, openMapPicker, closeMapPicker, loadSetup, resetSetup, computeOrder, addMonster, _canonJSON: canonJSON };
+  // the book fights that happen on a map, in adventure order, with whether each is done
+  const fightsOn = id => encounters().filter(e => { const m = encMap(e); return m && m.id === id; })
+    .map(e => ({ id: e.id, num: e.num || '', name: e.name || '', done: !!((dm().progress || {})[e.id] || {}).done, count: (e.creatures || []).reduce((n, c) => { const run = Math.max(0, +c.count || 0); return n + Math.max(run, +c.inBook || 0, run ? 0 : 1); }, 0),
+      running: (e.creatures || []).reduce((n, c) => n + Math.max(0, +c.count || 0), 0) }));
+  window.Desk = { render: schedule, startCombat, endCombat, nextTurn, openMapPicker, closeMapPicker, loadSetup, resetSetup, computeOrder, addMonster, fightsOn, _canonJSON: canonJSON };
 })();

@@ -6,20 +6,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>The Chronicler — DnD Campaign Platform</title>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700&family=Cinzel:wght@400;600;700&family=Crimson+Pro:ital,wght@0,300;0,400;0,600;1,300;1,400&family=EB+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&display=swap" rel="stylesheet">
-<script src="js/dev-fake.js?v=20261228-16"></script>
+<script src="js/dev-fake.js?v=20261228-18"></script>
 <script>
   // Real Firebase unless the page was opened with ?fake=1 (offline test mode, js/dev-fake.js)
-  if (!window._fakeMode) { const s = document.createElement('script'); s.type = 'module'; s.src = 'js/firebase.js?v=20261228-16'; document.head.appendChild(s); }
+  if (!window._fakeMode) { const s = document.createElement('script'); s.type = 'module'; s.src = 'js/firebase.js?v=20261228-18'; document.head.appendChild(s); }
 </script>
-<link rel="stylesheet" href="css/styles.css?v=20261228-16">
-<link rel="stylesheet" href="css/theme.css?v=20261228-16">
-<link rel="stylesheet" href="css/table.css?v=20261228-16">
-<link rel="stylesheet" href="css/hand.css?v=20261228-16">
-<link rel="stylesheet" href="css/map-tools.css?v=20261228-16">
-<link rel="stylesheet" href="css/desk.css?v=20261228-16">
-<link rel="stylesheet" href="css/media.css?v=20261228-16">
-<link rel="stylesheet" href="css/extras.css?v=20261228-16">
-<link rel="stylesheet" href="css/phone.css?v=20261228-16">
+<link rel="stylesheet" href="css/styles.css?v=20261228-18">
+<link rel="stylesheet" href="css/theme.css?v=20261228-18">
+<link rel="stylesheet" href="css/table.css?v=20261228-18">
+<link rel="stylesheet" href="css/hand.css?v=20261228-18">
+<link rel="stylesheet" href="css/map-tools.css?v=20261228-18">
+<link rel="stylesheet" href="css/desk.css?v=20261228-18">
+<link rel="stylesheet" href="css/media.css?v=20261228-18">
+<link rel="stylesheet" href="css/extras.css?v=20261228-18">
+<link rel="stylesheet" href="css/phone.css?v=20261228-18">
+<link rel="stylesheet" href="css/mapsetup.css?v=20261228-18">
 <script>
   // Apply this device's theme before the page draws (light unless dark was chosen)
   document.documentElement.dataset.theme = localStorage.getItem('chronicler_theme') || 'light';
@@ -74,7 +75,7 @@
       <button class="nav-tab" id="table-tab" onclick="showPanel('table',this)">Table</button>
       <button class="nav-tab dm-only" id="desk-tab" onclick="showPanel('desk',this)">Desk</button>
       <button class="nav-tab active" onclick="showPanel('characters',this)">Characters</button>
-      <button class="nav-tab dm-only" id="map-tab" onclick="showPanel('map',this)" title="Upload and prepare maps, tokens and the token library">Maps</button>
+      <button class="nav-tab dm-only" id="map-tab" onclick="showPanel('map',this)" title="Set up maps before the game: image, grid and creatures">Map Setup</button>
       <button class="nav-tab" id="party-tab" onclick="showPanel('party',this)" style="display:none">Party</button>
       <button class="nav-tab" id="sheet-tab" onclick="showPanel('sheet',this)" style="display:none">My Sheet</button>
       <button class="nav-tab dm-only" id="workshop-tab" onclick="showPanel('workshop',this)">Monsters</button>
@@ -128,32 +129,106 @@
           </div>
         </div>
         <div class="map-sidebar">
-          <!-- DM-only map management section -->
-          <div class="sidebar-section" id="dm-map-section" style="display:none">
-            <div class="sidebar-title">This Map</div>
-            <div class="map-controls">
-              <div id="map-live-status"></div>
-              <div class="upload-zone" onclick="document.getElementById('map-img-input').click()">
-                🗺 Upload Map Image
+          <!-- DM: set up the open map (js/mapsetup.js) -->
+          <div id="dm-map-section" class="ms" style="display:none">
+            <div class="ms-tabs" role="tablist" aria-label="Map setup">
+              <button type="button" role="tab" id="ms-tab-setup" data-mstab="setup" aria-selected="true" aria-controls="ms-pane-setup">Set up map</button>
+              <button type="button" role="tab" id="ms-tab-creatures" data-mstab="creatures" aria-selected="false" aria-controls="ms-pane-creatures">Creatures</button>
+            </div>
+
+            <div class="ms-pane" id="ms-pane-setup" role="tabpanel" aria-labelledby="ms-tab-setup">
+              <section class="ms-step">
+                <h3><span class="ms-n">1</span>Image</h3>
+                <button type="button" class="ms-drop" id="ms-upload" onclick="document.getElementById('map-img-input').click()"><b id="ms-upload-label">Upload map image</b><small>or drop the file onto the map</small></button>
+                <input type="file" id="map-img-input" accept="image/*" hidden onchange="loadMapImage(event)">
+              </section>
+
+              <section class="ms-step">
+                <h3><span class="ms-n">2</span>Name and chapter</h3>
+                <label class="ms-label" for="active-map-name">Name</label>
+                <input class="parchment-input ms-input" id="active-map-name" type="text" placeholder="e.g. Tavern ground floor" onblur="renameActiveMap(this.value)" onkeydown="if(event.key==='Enter')this.blur()">
+                <label class="ms-label" for="ms-group">Chapter</label>
+                <select class="parchment-input ms-input" id="ms-group"></select>
+              </section>
+
+              <section class="ms-step">
+                <h3><span class="ms-n">3</span>Grid</h3>
+                <label class="ms-check"><input type="checkbox" id="ms-hasgrid" onchange="setMapHasGrid(this.checked)"> This map has squares</label>
+                <div id="ms-gridtools">
+                  <button type="button" class="ms-btn ms-primary" id="ms-align" onclick="mvStartGridAlign()">Line up grid</button>
+                  <p class="ms-note" id="ms-align-note">Drag a box over one printed square and the grid snaps to it.</p>
+                  <div class="ms-fine" role="group" aria-label="Fine-tune the grid">
+                    <span class="ms-fine-label">Squares</span>
+                    <button type="button" class="ms-mini" onclick="nudgeGrid(0,0,-0.25)" title="Smaller squares" aria-label="Smaller squares">−</button>
+                    <span class="ms-val" id="ms-gsize">50</span>
+                    <button type="button" class="ms-mini" onclick="nudgeGrid(0,0,0.25)" title="Bigger squares" aria-label="Bigger squares">+</button>
+                  </div>
+                  <div class="ms-fine" role="group" aria-label="Move the grid">
+                    <span class="ms-fine-label">Move</span>
+                    <button type="button" class="ms-mini" onclick="nudgeGrid(-1,0)" title="Move the grid left" aria-label="Move the grid left">←</button>
+                    <button type="button" class="ms-mini" onclick="nudgeGrid(1,0)" title="Move the grid right" aria-label="Move the grid right">→</button>
+                    <button type="button" class="ms-mini" onclick="nudgeGrid(0,-1)" title="Move the grid up" aria-label="Move the grid up">↑</button>
+                    <button type="button" class="ms-mini" onclick="nudgeGrid(0,1)" title="Move the grid down" aria-label="Move the grid down">↓</button>
+                  </div>
+                </div>
+              </section>
+
+              <section class="ms-step">
+                <h3><span class="ms-n">4</span>Players</h3>
+                <div id="map-live-status"></div>
+              </section>
+
+              <details class="ms-more">
+                <summary>More</summary>
+                <div class="ms-row">
+                  <button type="button" class="ms-btn" onclick="duplicateMap()" title="Save a copy, e.g. to reuse a set-up later">Copy map</button>
+                  <button type="button" class="ms-btn ms-danger" onclick="deleteMap()">Delete map</button>
+                </div>
+              </details>
+            </div>
+
+            <div class="ms-pane" id="ms-pane-creatures" role="tabpanel" aria-labelledby="ms-tab-creatures" hidden>
+              <div class="ms-opts">
+                <span class="ms-fine-label">How many</span>
+                <button type="button" class="ms-mini" onclick="setQuickQty(-1)" aria-label="One fewer">−</button>
+                <input id="quick-qty" type="number" min="1" max="20" value="1" class="ms-qty" aria-label="How many">
+                <button type="button" class="ms-mini" onclick="setQuickQty(1)" aria-label="One more">+</button>
+                <label class="ms-check"><input type="checkbox" id="quick-hidden" checked> Start hidden</label>
               </div>
-              <input type="file" id="map-img-input" accept="image/*" style="display:none" onchange="loadMapImage(event)">
-              <div class="grid-control">
-                <input type="checkbox" id="grid-toggle" onchange="toggleGrid()" checked>
-                <label for="grid-toggle">Show Grid</label>
-              </div>
-              <div class="grid-control">
-                <label>Cell size:</label>
-                <input type="number" id="grid-size" value="50" min="5" max="300" onchange="setMapGridSize(this.value)" title="Width of one grid square, in pixels of the map image. Match it to the map's own grid.">
-                <label title="Pixels of the map image, so the grid lines up the same on every screen">map px</label>
-              </div>
-              <div style="display:flex;gap:0.4rem">
-                <button class="control-btn" style="flex:1;justify-content:center" onclick="duplicateMap()" title="Save a copy, e.g. to reuse a set-up later">⧉ Copy map</button>
-                <button class="control-btn" style="flex:1;justify-content:center;color:var(--blood)" onclick="deleteMap()">✕ Delete</button>
-              </div>
-              <div style="margin-top:0.5rem">
-                <label class="form-label">Map Name</label>
-                <input class="parchment-input" id="active-map-name" type="text" placeholder="e.g. Tavern Ground Floor" onblur="renameActiveMap(this.value)" style="font-size:0.85rem;padding:0.35rem 0.5rem">
-              </div>
+              <input type="search" class="parchment-input ms-input" id="ms-search" placeholder="Search creatures or the party" autocomplete="off" aria-label="Search creatures or the party">
+              <div class="ms-results" id="ms-results"></div>
+
+              <div id="ms-fights"></div>
+
+              <h4 class="ms-h4">On this map</h4>
+              <div class="token-list" id="token-list"></div>
+
+              <details class="ms-more custom-token">
+                <summary>Make a token by hand</summary>
+                <div id="token-img-preview" style="display:none;margin:0.4rem 0;text-align:center">
+                  <img id="token-img-preview-img" alt="" style="width:52px;height:52px;border-radius:50%;object-fit:cover;border:2px solid var(--gold)">
+                </div>
+                <button type="button" class="ms-btn" style="width:100%" onclick="document.getElementById('token-img-input').click()">Choose a picture</button>
+                <input type="file" id="token-img-input" accept="image/*" hidden onchange="loadTokenImage(event)">
+                <label class="ms-label" for="new-token-name">Name</label>
+                <input class="parchment-input ms-input" id="new-token-name" type="text" placeholder="e.g. Goblin archer">
+                <label class="ms-label" for="new-token-type">Kind</label>
+                <select class="parchment-input ms-input" id="new-token-type">
+                  <option value="monster">Monster</option>
+                  <option value="npc">NPC</option>
+                  <option value="player">Player</option>
+                </select>
+                <label class="ms-label" for="new-token-size">Size</label>
+                <select class="parchment-input ms-input" id="new-token-size">
+                  <option value="1">Medium (1 square)</option>
+                  <option value="2">Large (2×2)</option>
+                  <option value="3">Huge (3×3)</option>
+                  <option value="4">Gargantuan (4×4)</option>
+                </select>
+                <label class="ms-label" for="new-token-char">Link to character</label>
+                <select class="parchment-input ms-input" id="new-token-char"><option value="">None</option></select>
+                <button type="button" class="ms-btn ms-primary" style="width:100%;margin-top:0.6rem" onclick="addToken()">Add to map</button>
+              </details>
             </div>
           </div>
 
@@ -163,70 +238,7 @@
               <div style="font-family:'Cinzel',serif;font-size:0.75rem;color:var(--text-muted);font-style:italic;padding:1rem">Loading character…</div>
             </div>
           </div>
-
-          <div class="sidebar-section" id="dm-token-section">
-            <div class="sidebar-title">Add Tokens</div>
-            <div class="map-controls">
-              <div class="quick-row">
-                <span class="form-label" style="margin:0">How many</span>
-                <button class="qty-btn" onclick="setQuickQty(-1)">−</button>
-                <input id="quick-qty" type="number" min="1" max="20" value="1" class="qty-input">
-                <button class="qty-btn" onclick="setQuickQty(1)">+</button>
-              </div>
-              <div class="quick-row">
-                <span class="form-label" style="margin:0">Size</span>
-                <select id="new-token-size" class="parchment-input" style="padding:0.25rem 0.4rem;font-size:0.9rem">
-                  <option value="1">Medium (1×1)</option>
-                  <option value="2">Large (2×2)</option>
-                  <option value="3">Huge (3×3)</option>
-                  <option value="4">Gargantuan (4×4)</option>
-                </select>
-              </div>
-              <label class="quick-row" style="cursor:pointer;font-size:0.9rem"><input type="checkbox" id="quick-hidden"> Add hidden from players</label>
-              <div id="quick-token-presets" class="quick-chips"></div>
-              <!-- Saved token images: one click adds them -->
-              <div id="token-library-section" style="display:none">
-                <div class="form-label" style="margin:0.4rem 0 0.3rem">Saved Images</div>
-                <div id="token-library-grid" style="display:flex;flex-wrap:wrap;gap:0.3rem;margin-bottom:0.3rem"></div>
-                <div style="font-size:0.8rem;color:var(--text-muted);font-style:italic">Click to add · right-click to use in the form below · hover ✕ to delete</div>
-              </div>
-              <button class="control-btn" onclick="generatePlayerTokens()" style="background:rgba(45,106,45,0.15);border-color:var(--green-health);color:var(--green-health)">⚡ Add all player characters</button>
-
-              <details class="custom-token">
-                <summary>Custom token (name, image, link to character)</summary>
-                <div id="token-img-preview" style="display:none;margin:0.4rem 0;text-align:center">
-                  <img id="token-img-preview-img" style="width:52px;height:52px;border-radius:50%;object-fit:cover;border:2px solid var(--gold)">
-                  <div style="font-size:0.8rem;color:var(--green-health);margin-top:0.2rem">Image selected ✓</div>
-                </div>
-                <div class="upload-zone" style="margin-top:0.5rem" onclick="document.getElementById('token-img-input').click()">🎭 Upload Token Image</div>
-                <input type="file" id="token-img-input" accept="image/*" style="display:none" onchange="loadTokenImage(event)">
-                <div class="input-group" style="margin:0.5rem 0">
-                  <label class="form-label">Token Name</label>
-                  <input class="parchment-input" id="new-token-name" type="text" placeholder="e.g. Goblin Archer">
-                </div>
-                <div class="input-group" style="margin:0.5rem 0">
-                  <label class="form-label">Type</label>
-                  <select class="parchment-input" id="new-token-type">
-                    <option value="monster">Monster</option>
-                    <option value="npc">NPC</option>
-                    <option value="player">Player</option>
-                  </select>
-                </div>
-                <div class="input-group" style="margin:0.5rem 0">
-                  <label class="form-label">Link to Character</label>
-                  <select class="parchment-input" id="new-token-char">
-                    <option value="">— none —</option>
-                  </select>
-                </div>
-                <button class="control-btn" onclick="addToken()">➕ Place on map (uses "How many")</button>
-              </details>
-            </div>
-          </div>
-
-          <div class="sidebar-section" id="token-list-section">
-            <div class="sidebar-title">Tokens</div>
-            <div class="token-list" id="token-list"></div>
-          </div>
+          <div id="dm-token-section" hidden></div>
         </div>
       </div>
     </div>
@@ -307,39 +319,40 @@
   </div>
 </div>
 
-<script src="js/data.js?v=20261228-16"></script>
-<script src="js/features-data.js?v=20261228-16"></script>
-<script src="js/subclass-data.js?v=20261228-16"></script>
-<script src="js/features.js?v=20261228-16"></script>
-<script src="js/choices-data.js?v=20261228-16"></script>
-<script src="js/choices.js?v=20261228-16"></script>
-<script src="js/items-data.js?v=20261228-16"></script>
-<script src="js/items.js?v=20261228-16"></script>
-<script src="js/state.js?v=20261228-16"></script>
-<script src="js/persistence.js?v=20261228-16"></script>
-<script src="js/campaigns.js?v=20261228-16"></script>
-<script src="js/login.js?v=20261228-16"></script>
-<script src="js/navigation.js?v=20261228-16"></script>
-<script src="js/party.js?v=20261228-16"></script>
-<script src="js/combat.js?v=20261228-16"></script>
-<script src="js/characters.js?v=20261228-16"></script>
-<script src="js/creator.js?v=20261228-16"></script>
-<script src="js/sheet.js?v=20261228-16"></script>
-<script src="js/levelup.js?v=20261228-16"></script>
-<script src="js/map.js?v=20261228-16"></script>
-<script src="js/settings.js?v=20261228-16"></script>
-<script src="js/utils.js?v=20261228-16"></script>
+<script src="js/data.js?v=20261228-18"></script>
+<script src="js/features-data.js?v=20261228-18"></script>
+<script src="js/subclass-data.js?v=20261228-18"></script>
+<script src="js/features.js?v=20261228-18"></script>
+<script src="js/choices-data.js?v=20261228-18"></script>
+<script src="js/choices.js?v=20261228-18"></script>
+<script src="js/items-data.js?v=20261228-18"></script>
+<script src="js/items.js?v=20261228-18"></script>
+<script src="js/state.js?v=20261228-18"></script>
+<script src="js/persistence.js?v=20261228-18"></script>
+<script src="js/campaigns.js?v=20261228-18"></script>
+<script src="js/login.js?v=20261228-18"></script>
+<script src="js/navigation.js?v=20261228-18"></script>
+<script src="js/party.js?v=20261228-18"></script>
+<script src="js/combat.js?v=20261228-18"></script>
+<script src="js/characters.js?v=20261228-18"></script>
+<script src="js/creator.js?v=20261228-18"></script>
+<script src="js/sheet.js?v=20261228-18"></script>
+<script src="js/levelup.js?v=20261228-18"></script>
+<script src="js/map.js?v=20261228-18"></script>
+<script src="js/settings.js?v=20261228-18"></script>
+<script src="js/utils.js?v=20261228-18"></script>
 <script src="https://unpkg.com/@daily-co/daily-js"></script>
-<script src="js/session.js?v=20261228-16"></script>
-<script src="js/encounters-data.js?v=20261228-16"></script>
-<script src="js/workshop.js?v=20261228-16"></script>
-<script src="js/hand.js?v=20261228-16"></script>
-<script src="js/table.js?v=20261228-16"></script>
-<script src="js/desk.js?v=20261228-16"></script>
-<script src="js/video.js?v=20261228-16"></script>
-<script src="js/music.js?v=20261228-16"></script>
-<script src="js/dice.js?v=20261228-16"></script>
-<script src="js/handouts.js?v=20261228-16"></script>
-<script src="js/phone.js?v=20261228-16"></script>
+<script src="js/session.js?v=20261228-18"></script>
+<script src="js/encounters-data.js?v=20261228-18"></script>
+<script src="js/workshop.js?v=20261228-18"></script>
+<script src="js/hand.js?v=20261228-18"></script>
+<script src="js/table.js?v=20261228-18"></script>
+<script src="js/desk.js?v=20261228-18"></script>
+<script src="js/video.js?v=20261228-18"></script>
+<script src="js/music.js?v=20261228-18"></script>
+<script src="js/dice.js?v=20261228-18"></script>
+<script src="js/handouts.js?v=20261228-18"></script>
+<script src="js/phone.js?v=20261228-18"></script>
+<script src="js/mapsetup.js?v=20261228-18"></script>
 </body>
 </html>

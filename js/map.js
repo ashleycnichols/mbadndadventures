@@ -251,6 +251,14 @@ function mapRect() {
   return { x: (VW - w) / 2 + mapView.panX, y: (VH - h) / 2 + mapView.panY, w, h, scale: baseScale * mapView.zoom };
 }
 function gridPx() { return mapGridSize() * mapRect().scale; }
+// Where the grid starts, in map px (0..size): lets the grid match squares printed off the image's corner
+function mapGridOff() {
+  const m = viewedMap(), gs = mapGridSize();
+  const md = v => ((+v || 0) % gs + gs) % gs;
+  return { x: md(m && m.gridOffX), y: md(m && m.gridOffY) };
+}
+// The grid's origin in canvas px
+function gridOrigin() { const r = mapRect(), o = mapGridOff(); return { x: r.x + o.x * r.scale, y: r.y + o.y * r.scale }; }
 function tokX(t) { const r = mapRect(); return r.x + t.x * r.w; }
 function tokY(t) { const r = mapRect(); return r.y + t.y * r.h; }
 function canvasToTok(px, dim) { return dim > 0 ? px / dim : 0; }
@@ -281,7 +289,7 @@ function zoomMap(factor, cx, cy) {
 // DM: grid size belongs to the open map
 function setMapGridSize(v) {
   const m = viewedMap();
-  const n = Math.max(5, Math.min(300, +v || 50));
+  const n = Math.round(Math.max(5, Math.min(300, +v || 50)) * 100) / 100;
   if (m && n !== mapGridSize()) { m.gridSize = n; save(); }
   redrawMap();
 }
@@ -417,6 +425,11 @@ function loadMapImage(evt) {
   const file = evt.target.files[0];
   if (!file) return;
   evt.target.value = '';
+  loadMapFile(file);
+}
+// From the upload button or a file dropped on the map
+function loadMapFile(file) {
+  if (!file || !/^image\//.test(file.type)) { showLimitWarning('That file is not an image.'); return; }
   const reader = new FileReader();
   reader.onload = e => {
     // Up to 2000px: sharp when zoomed in. Stored separately, so it's sent only once.
@@ -702,14 +715,15 @@ function clusterPositions(n, size, centre) {
   const gs = gridPx();
   const cols = Math.ceil(Math.sqrt(n));
   const step = Math.max(1, size);
+  const g = gridOrigin();
   const cx = r.x + centre.x * r.w, cy = r.y + centre.y * r.h;
-  const startCol = Math.floor((cx - r.x) / gs) - Math.floor((cols - 1) * step / 2);
-  const startRow = Math.floor((cy - r.y) / gs) - Math.floor((Math.ceil(n / cols) - 1) * step / 2);
+  const startCol = Math.floor((cx - g.x) / gs) - Math.floor((cols - 1) * step / 2);
+  const startRow = Math.floor((cy - g.y) / gs) - Math.floor((Math.ceil(n / cols) - 1) * step / 2);
   const out = [];
   for (let i = 0; i < n; i++) {
     const col = startCol + (i % cols) * step;
     const row = startRow + Math.floor(i / cols) * step;
-    const px = r.x + col * gs + (size * gs) / 2, py = r.y + row * gs + (size * gs) / 2;
+    const px = g.x + col * gs + (size * gs) / 2, py = g.y + row * gs + (size * gs) / 2;
     out.push({ x: Math.min(1, Math.max(0, (px - r.x) / r.w)), y: Math.min(1, Math.max(0, (py - r.y) / r.h)) });
   }
   return out;
@@ -913,8 +927,8 @@ function mvCharName(charId) { return state.characters.find(c => c.id === charId)
 // ---- Feet: 5 ft a square, diagonals also 5 ft (Chebyshev) ----
 function mvMapPx() { const r = mapRect(); return { w: r.w / r.scale, h: r.h / r.scale }; }
 function mvCell(f, size) {
-  const m = mvMapPx(), gs = mapGridSize(), s = size || 1;
-  return { c: Math.round(f.x * m.w / gs - s / 2), r: Math.round(f.y * m.h / gs - s / 2) };
+  const m = mvMapPx(), gs = mapGridSize(), s = size || 1, o = mapGridOff();
+  return { c: Math.round((f.x * m.w - o.x) / gs - s / 2), r: Math.round((f.y * m.h - o.y) / gs - s / 2) };
 }
 function mvFeetBetween(a, b, size) {
   const p = mvCell(a, size), q = mvCell(b, size);
@@ -922,8 +936,8 @@ function mvFeetBetween(a, b, size) {
 }
 // Snap a free point to the middle of its square
 function mvSnapCentre(f) {
-  const m = mvMapPx(), gs = mapGridSize();
-  return { x: (Math.floor(f.x * m.w / gs) + 0.5) * gs / m.w, y: (Math.floor(f.y * m.h / gs) + 0.5) * gs / m.h };
+  const m = mvMapPx(), gs = mapGridSize(), o = mapGridOff();
+  return { x: ((Math.floor((f.x * m.w - o.x) / gs) + 0.5) * gs + o.x) / m.w, y: ((Math.floor((f.y * m.h - o.y) / gs) + 0.5) * gs + o.y) / m.h };
 }
 
 // ---- Fog of war ----
@@ -1327,7 +1341,7 @@ function mvExpandCreatures(creatures, opts) {
     const hidden = opts.hidden !== undefined ? !!opts.hidden : (c.hidden ?? c.hiddenAtStart ?? true) !== false;
     for (let i = 0; i < n; i++) out.push({
       name: c.name || mon?.name || 'Creature', type: c.type || 'enemy', img: c.img || mon?.img || null,
-      color: c.color || mon?.color || '', size: mvSizeNum(c.size ?? mon?.size), monsterId: c.monsterId || mon?.id || '', hidden,
+      color: c.color || mon?.color || '', size: mvSizeNum(c.size ?? mon?.size), monsterId: c.monsterId || mon?.id || '', hidden, charId: c.charId || '',
     });
   });
   return out;
@@ -1348,7 +1362,7 @@ function mvDropSetup(specs, centre, replace) {
   const counts = {}; specs.forEach(s => { counts[s.name] = (counts[s.name] || 0) + 1; });
   const names = {}; Object.keys(counts).forEach(n => { names[n] = numberedNames(n, counts[n]); });
   const made = specs.map((s, i) => ({
-    id: newTokenId(), name: names[s.name].shift(), type: s.type, size: s.size, charId: '', img: s.img || null,
+    id: newTokenId(), name: s.charId ? s.name : names[s.name].shift(), type: s.type, size: s.size, charId: s.charId || '', img: s.img || null,
     hidden: !!s.hidden, x: spots[i].x, y: spots[i].y, ...(s.color ? { color: s.color } : {}), ...(s.monsterId ? { monsterId: s.monsterId } : {}),
   }));
   mapState.tokens.push(...made);
@@ -1454,9 +1468,64 @@ function mvSetTool(tool, keep) {
   mvDraw();
 }
 function mvCursor() {
-  if (mv.setup || mv.area) return 'crosshair';
+  if (mv.setup || mv.area || mv.align) return 'crosshair';
   return { move: '', ruler: 'crosshair', ping: 'crosshair', brush: 'none', box: 'crosshair', cover: 'crosshair', area: 'crosshair' }[mv.tool] || '';
 }
+// ---- Line up grid (Map setup): the DM drags a square over one printed square ----
+function mvStartGridAlign() {
+  if (!mvIsDM() || !viewedMap()) return;
+  if (!mapImage) { showLimitWarning('Upload the map image first.'); return; }
+  mvCancelPlacement();
+  const m = viewedMap();
+  if (m.showGrid === false) { delete m.showGrid; }
+  state.showGrid = true;
+  mv.align = true;
+  canvas.style.cursor = 'crosshair';
+  mvFlash('Drag a box over one square of the printed grid. Zoom in first for a closer fit. Esc to stop.', 0);
+  mvDraw();
+  if (typeof MapSetup !== 'undefined') MapSetup.refresh();
+}
+function mvStopGridAlign(msg) {
+  if (!mv.align) return;
+  mv.align = false;
+  if (canvas) canvas.style.cursor = mvCursor();
+  if (msg) mvFlash(msg); else mvHint();
+  mvDraw();
+  if (typeof MapSetup !== 'undefined') MapSetup.refresh();
+}
+function mvFinishGridBox(d) {
+  if (!d.b) return;
+  const r = mapRect();
+  const s = Math.max(Math.abs(d.b.x - d.a.x), Math.abs(d.b.y - d.a.y));
+  if (s < 6) { mvFlash('That box is too small. Drag across a whole square.', 0); return; }
+  const x0 = d.b.x < d.a.x ? d.a.x - s : d.a.x, y0 = d.b.y < d.a.y ? d.a.y - s : d.a.y;
+  const size = Math.round((s / r.scale) * 100) / 100;
+  const m = viewedMap(); if (!m) return;
+  m.gridSize = Math.max(5, Math.min(300, size));
+  m.gridOffX = Math.round((((x0 - r.x) / r.scale) % m.gridSize + m.gridSize) % m.gridSize * 100) / 100;
+  m.gridOffY = Math.round((((y0 - r.y) / r.scale) % m.gridSize + m.gridSize) % m.gridSize * 100) / 100;
+  save();
+  syncGridControls();
+  mvStopGridAlign('Grid lined up. Use the fine-tune buttons if it drifts across the map.');
+}
+// Fine-tune: dx, dy move the grid; ds grows or shrinks the squares (all in map px)
+function nudgeGrid(dx, dy, ds) {
+  const m = viewedMap(); if (!m) return;
+  if (ds) m.gridSize = Math.round(Math.max(5, Math.min(300, mapGridSize() + ds)) * 100) / 100;
+  if (dx) m.gridOffX = Math.round(((+m.gridOffX || 0) + dx) * 100) / 100;
+  if (dy) m.gridOffY = Math.round(((+m.gridOffY || 0) + dy) * 100) / 100;
+  save();
+  syncGridControls();
+  redrawMap();
+}
+function setMapHasGrid(on) {
+  const m = viewedMap(); if (!m) return;
+  if (on) { delete m.showGrid; state.showGrid = true; } else { m.showGrid = false; mvStopGridAlign(); }
+  save();
+  syncGridControls();
+  redrawMap();
+}
+
 function mvRenderTools() {
   if (!mv.tools) return;
   const dm = mvIsDM();
@@ -1604,11 +1673,12 @@ function mvDraw() {
 
   // Grid, over the map area only
   if (mapImage && effectiveShowGrid() && gs >= 6) {
-    ctx.strokeStyle = 'rgba(236,225,203,0.09)';
+    ctx.strokeStyle = mv.align ? 'rgba(159,217,230,0.55)' : 'rgba(236,225,203,0.09)';
     ctx.lineWidth = 1;
     ctx.beginPath();
-    for (let x = rect.x; x <= rect.x + rect.w + 0.5; x += gs) { ctx.moveTo(Math.round(x) + 0.5, rect.y); ctx.lineTo(Math.round(x) + 0.5, rect.y + rect.h); }
-    for (let y = rect.y; y <= rect.y + rect.h + 0.5; y += gs) { ctx.moveTo(rect.x, Math.round(y) + 0.5); ctx.lineTo(rect.x + rect.w, Math.round(y) + 0.5); }
+    const g = gridOrigin();
+    for (let x = g.x - Math.floor((g.x - rect.x) / gs) * gs; x <= rect.x + rect.w + 0.5; x += gs) { ctx.moveTo(Math.round(x) + 0.5, rect.y); ctx.lineTo(Math.round(x) + 0.5, rect.y + rect.h); }
+    for (let y = g.y - Math.floor((g.y - rect.y) / gs) * gs; y <= rect.y + rect.h + 0.5; y += gs) { ctx.moveTo(rect.x, Math.round(y) + 0.5); ctx.lineTo(rect.x + rect.w, Math.round(y) + 0.5); }
     ctx.stroke();
   }
 
@@ -1676,6 +1746,13 @@ function mvDrawDrag(gs) {
   if (d && d.kind === 'tok') {
     const ft = mvFeetBetween({ x: d.x0, y: d.y0 }, d.t, d.t.size);
     mvDrawLine(fracToPx({ x: d.x0, y: d.y0 }), fracToPx(d.t), ft + ' ft');
+  } else if (d && d.kind === 'gridbox' && d.b) {
+    const s = Math.max(Math.abs(d.b.x - d.a.x), Math.abs(d.b.y - d.a.y));
+    const x0 = d.b.x < d.a.x ? d.a.x - s : d.a.x, y0 = d.b.y < d.a.y ? d.a.y - s : d.a.y;
+    ctx.save();
+    ctx.fillStyle = mvAlpha(ov, 0.15); ctx.strokeStyle = ov; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.rect(x0, y0, s, s); ctx.fill(); ctx.stroke();
+    ctx.restore();
   } else if (d && (d.kind === 'box' || d.kind === 'cover') && d.b) {
     const a = fracToPx(d.a), b = fracToPx(d.b);
     ctx.save();
@@ -1853,6 +1930,10 @@ function onMapMouseDown(e) {
     } else mvCancelPlacement();
     return;
   }
+  if (mv.align && dm) {
+    if (e.button === 0) { mv.drag = { kind: 'gridbox', a: { x, y }, b: null }; return; }
+    mvStopGridAlign(); return;
+  }
   if (e.button === 0 && (e.altKey || (mv.tool === 'ping' && dm))) { mvSendPing(x, y); return; }
   // An area's x, or right-click inside an area, removes it
   const xHit = mv.areaHits.find(h => h.xBtn && (x - h.xBtn.cx) ** 2 + (y - h.xBtn.cy) ** 2 <= (h.xBtn.r + 3) ** 2);
@@ -1946,10 +2027,11 @@ function onMapMouseMove(e) {
     const sz = d.t.size || 1;
     if (Math.hypot(x - d.sx, y - d.sy) > 3) d.moved = true;
     // Snap to the grid (measured from the map's corner), then store as fractions of the map
-    const cellX = Math.round((x - mapState.offsetX - rect.x) / gs - sz / 2);
-    const cellY = Math.round((y - mapState.offsetY - rect.y) / gs - sz / 2);
-    const snapX = rect.x + cellX * gs + (sz * gs) / 2;
-    const snapY = rect.y + cellY * gs + (sz * gs) / 2;
+    const g = gridOrigin();
+    const cellX = Math.round((x - mapState.offsetX - g.x) / gs - sz / 2);
+    const cellY = Math.round((y - mapState.offsetY - g.y) / gs - sz / 2);
+    const snapX = g.x + cellX * gs + (sz * gs) / 2;
+    const snapY = g.y + cellY * gs + (sz * gs) / 2;
     d.t.x = Math.min(1, Math.max(0, (snapX - rect.x) / rect.w));
     d.t.y = Math.min(1, Math.max(0, (snapY - rect.y) / rect.h));
     mvDraw();
@@ -1966,6 +2048,9 @@ function onMapMouseMove(e) {
     mvBrushAt(x, y);
   } else if (d.kind === 'box' || d.kind === 'cover') {
     d.b = pxToFrac(x, y);
+    mvDraw();
+  } else if (d.kind === 'gridbox') {
+    d.b = { x, y };
     mvDraw();
   }
 }
@@ -2009,6 +2094,8 @@ function onMapMouseUp(e) {
   } else if (d.kind === 'ruler') {
     clearTimeout(mv.rulerTimer);
     mv.rulerTimer = setTimeout(() => { mv.ruler = null; mvDraw(); }, 1600);
+  } else if (d.kind === 'gridbox') {
+    mvFinishGridBox(d);
   } else if (d.kind === 'brush') {
     mvCommitFog();
   } else if ((d.kind === 'box' || d.kind === 'cover') && d.b) {
@@ -2032,6 +2119,7 @@ function mvKey(e) {
   if (!mv.stage || !mv.stage.offsetParent) return; // the map isn't showing
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '') || document.activeElement?.isContentEditable;
   if (e.key === 'Escape') {
+    if (mv.align) { mvStopGridAlign(); e.preventDefault(); return; }
     if (mv.setup || mv.area) { mvCancelPlacement(); mvSetTool('move'); e.preventDefault(); return; }
     if (mv.pop && !mv.pop.hidden) { mvCloseAreaPop(); if (mv.tool === 'area') mvSetTool('move'); e.preventDefault(); return; }
     hideTokenPopup();
@@ -2101,7 +2189,7 @@ function renderTokenList() {
   const isDM = state.currentUser?.isDM;
   const visible = isDM ? mapState.tokens : mapState.tokens.filter(t => !t.hidden);
   if (!visible.length) {
-    list.innerHTML = '<div style="font-size:0.8rem;color:var(--text-muted);font-style:italic;padding:0.5rem">No tokens placed yet.</div>';
+    list.innerHTML = '<div class="ms-empty">Nothing on this map yet.</div>';
     return;
   }
   list.innerHTML = visible.map(t => {
@@ -2109,11 +2197,12 @@ function renderTokenList() {
       <div class="token-thumb">${t.img ? `<img src="${t.img}">` : esc(t.name.charAt(0))}</div>
       <div class="token-info">
         <div class="token-name">${esc(t.name)}</div>
-        <div class="token-type">${t.type}${t.size > 1 ? ' · ' + ['','','Large','Huge','Gargantuan'][t.size] : ''}${t.hidden ? ' · hidden' : ''}</div>
+        <div class="token-type">${({ player: 'Party', enemy: 'Foe', monster: 'Foe', npc: 'NPC' })[t.type] || t.type}${t.size > 1 ? ' · ' + ['','','Large','Huge','Gargantuan'][t.size] : ''}${t.hidden ? ' · hidden' : ''}</div>
       </div>
-      ${isDM ? `<button class="token-toggle" onclick="duplicateToken('${t.id}')" title="Add another like this">⧉</button>
-        <button class="token-toggle" onclick="toggleTokenVisibility('${t.id}')" title="${t.hidden ? 'Show to players' : 'Hide from players'}">${t.hidden ? '👁' : '🚫'}</button>
-        <button class="token-toggle" style="color:var(--blood)" onclick="removeToken('${t.id}')" title="Remove">✕</button>` : ''}
+      ${isDM ? `<div class="token-acts">
+        ${t.charId ? '' : `<button type="button" class="token-act" onclick="duplicateToken('${t.id}')" title="Add another like this">+1</button>`}
+        <button type="button" class="token-act" onclick="toggleTokenVisibility('${t.id}')" title="${t.hidden ? 'Players can\'t see it. Click to show it.' : 'Players can see it. Click to hide it.'}">${t.hidden ? 'Show' : 'Hide'}</button>
+        <button type="button" class="token-act danger" onclick="removeToken('${t.id}')" title="Take it off the map">Remove</button></div>` : ''}
     </div>`;
   }).join('');
 }
@@ -2140,7 +2229,7 @@ function removeToken(id) {
 function refreshTokenCharSelect() {
   const sel = document.getElementById('new-token-char');
   if (!sel) return;
-  sel.innerHTML = '<option value="">— none —</option>';
+  sel.innerHTML = '<option value="">None</option>';
   state.characters.forEach(c => {
     sel.innerHTML += `<option value="${c.id}">${esc(c.name)} (${getClass(c.class)} ${c.level})</option>`;
   });
