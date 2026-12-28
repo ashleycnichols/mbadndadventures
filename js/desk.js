@@ -931,22 +931,28 @@
   }
   function drawerHTML() {
     const live = state.activeMapId, prep = dm().preparedMapId;
-    const usedBy = id => encounters().filter(e => { const m = encMap(e); return m && m.id === id; }).map(e => e.num).filter(Boolean);
-    const row = m => {
-      const cur = m.id === live, isPrep = m.id === prep && !cur, pick = m.id === pickId && !cur, src = thumbFor(m), u = usedBy(m.id);
-      return `<button type="button" class="dk-maprow ${cur ? 'cur' : ''} ${pick ? 'pick' : ''}" data-map="${h(m.id)}" aria-expanded="${pick}">
-          <span class="dk-thumb" ${src ? `style="background-image:url('${src.replace(/'/g, '%27')}')"` : ''}></span>
-          <span class="dk-mn"><b>${h(m.name || 'Untitled map')}</b>${u.length ? `<small>Fights ${h(u.join(', '))}</small>` : ''}</span>
-          ${cur ? '<span class="dk-mtag">Players here</span>' : isPrep ? '<span class="dk-mtag">Prepared</span>' : ''}</button>
-        ${pick ? `<div class="dk-mapstep"><p>Players stay on the current map until you show them the new one.</p>
-          <div class="dk-acts">${btn('prep-map', ic('eye') + 'Prepare (only you see it)', `data-id="${h(m.id)}"`, 'small')}${btn('show-map', ic('show') + 'Show to players now', `data-id="${h(m.id)}"`, 'small primary')}</div></div>` : ''}`;
-    };
+    const sel = mapById(pickId) ? pickId : mapById(prep) ? prep : live;
+    const m = mapById(sel);
+    const usedBy = id => encounters().filter(e => { const x = encMap(e); return x && x.id === id; }).map(e => e.num).filter(Boolean);
+    const opts = typeof mapOptionsHTML === 'function' ? mapOptionsHTML(sel)
+      : maps().map(x => `<option value="${h(x.id)}" ${x.id === sel ? 'selected' : ''}>${h(x.name || 'Untitled map')}</option>`).join('');
+    let card = '';
+    if (m) {
+      const cur = m.id === live, isPrep = m.id === prep && !cur, src = thumbFor(m), u = usedBy(m.id);
+      card = `<div class="dk-mapcard">
+          <span class="dk-mapprev" ${src ? `style="background-image:url('${src.replace(/'/g, '%27')}')"` : ''}></span>
+          <div class="dk-mn"><b>${h(m.name || 'Untitled map')}</b>${m.group ? `<small>${h(m.group)}</small>` : ''}${u.length ? `<small>Fights ${h(u.join(', '))}</small>` : ''}</div>
+          ${cur ? '<p class="dk-mtag">Players are on this map</p>'
+            : `${isPrep ? '<p class="dk-mtag">Prepared: only you see it</p>' : '<p class="dk-hint">Players stay on the current map until you show them this one.</p>'}
+              <div class="dk-acts">${isPrep ? '' : btn('prep-map', ic('eye') + 'Prepare (only you see it)', `data-id="${h(m.id)}"`, 'small')}${btn('show-map', ic('show') + 'Show to players now', `data-id="${h(m.id)}"`, 'small primary')}</div>`}
+        </div>`;
+    }
     const liveMap = mapById(live);
     return `<div class="dk-drawer-in">
       <header><h3>${ic('map')}Maps</h3><span class="dk-hint">Players see ${h(liveMap ? liveMap.name : 'no map')}</span><span class="dk-grow"></span>
         <button type="button" class="dk-x" data-close aria-label="Close maps">${ic('x')}</button></header>
-      <div class="dk-dbody">${maps().length ? mapGroups().map(([g, list]) => `<h4>${h(g)}</h4>${list.map(row).join('')}`).join('') : '<p class="dk-empty">No maps yet. Upload one in the Battle Map panel.</p>'}</div>
-      <footer><button type="button" class="dk-btn small" data-manage>${ic('map')}Manage maps</button><span class="dk-hint">Upload and edit maps in the Battle Map panel.</span></footer></div>`;
+      <div class="dk-dbody">${maps().length ? `<label class="dk-msel"><span>Map</span><select data-mapsel aria-label="Choose a map">${opts}</select></label>${card}` : '<p class="dk-empty">No maps yet. Upload one in the Maps tab.</p>'}</div>
+      <footer><button type="button" class="dk-btn small" data-manage>${ic('map')}Manage maps</button><span class="dk-hint">Upload and edit maps in the Maps tab.</span></footer></div>`;
   }
   function renderDrawer() {
     if (!drawerEl) return;
@@ -971,11 +977,10 @@
       const a = e.target.closest('[data-act]');
       if (a && a.dataset.act === 'prep-map') { prepareMap(a.dataset.id); return; }
       if (a && a.dataset.act === 'show-map') { showMap(a.dataset.id); return; }
-      const r = e.target.closest('[data-map]');
-      if (r) { const id = r.dataset.map; pickId = id === state.activeMapId ? null : (pickId === id ? null : id); renderDrawer(); }
     });
+    drawerEl.addEventListener('change', e => { if (e.target.matches('[data-mapsel]')) { pickId = e.target.value; renderDrawer(); } });
     renderDrawer();
-    const first = drawerEl.querySelector('.dk-maprow.cur') || drawerEl.querySelector('.dk-maprow') || drawerEl.querySelector('[data-close]');
+    const first = drawerEl.querySelector('[data-mapsel]') || drawerEl.querySelector('[data-close]');
     if (first) first.focus();
     setTimeout(() => document.addEventListener('mousedown', outside, true), 0);
   }

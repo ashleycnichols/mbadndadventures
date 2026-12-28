@@ -448,22 +448,45 @@ function loadMapImage(evt) {
 // ============================================================
 // MAP LIBRARY (DM): open any map privately, show one to players
 // ============================================================
+// Maps in book order: by m.order when set, else the order they were added; grouped by m.group
+function mapsInBookOrder() {
+  return state.maps.map((m, i) => ({ m, i }))
+    .sort((a, b) => ((a.m.order ?? 1e6 + a.i) - (b.m.order ?? 1e6 + b.i)) || a.i - b.i)
+    .map(x => x.m);
+}
+// <option>s for a map dropdown, in <optgroup>s by chapter. Names lose a repeated place prefix
+// ("Castle Ravenloft - Map 03" under "Ch 4 · Castle Ravenloft" shows as "Map 03").
+function mapOptionsHTML(selectedId) {
+  const list = mapsInBookOrder();
+  const anyGroup = list.some(m => m.group);
+  const groups = [];
+  list.forEach(m => {
+    const g = m.group || (anyGroup ? 'Other maps' : '');
+    let last = groups[groups.length - 1];
+    if (!last || last.g !== g) groups.push(last = { g, maps: [] });
+    last.maps.push(m);
+  });
+  const opt = (m, g) => {
+    const base = String(g || '').replace(/^(ch(apter)?\s*\d+|appendix\s*\w+)\s*[·:.-]\s*/i, '').trim();
+    let label = m.name || 'Untitled map';
+    if (base && label.toLowerCase().startsWith(base.toLowerCase() + ' - ')) label = label.slice(base.length + 3);
+    const live = m.id === state.activeMapId;
+    return `<option value="${esc(m.id)}" ${m.id === selectedId ? 'selected' : ''}>${esc(label)}${live ? ' (players see this)' : ''}${(m.img || m.imgV) ? '' : ' (no image)'}</option>`;
+  };
+  return groups.map(x => x.g ? `<optgroup label="${esc(x.g)}">${x.maps.map(m => opt(m, x.g)).join('')}</optgroup>` : x.maps.map(m => opt(m, '')).join('')).join('');
+}
+
 function renderMapTabs() {
   const bar = document.getElementById('map-tabs-bar');
   if (!bar) return;
   if (!state.currentUser?.isDM) { bar.style.display = 'none'; return; }
   bar.style.display = 'flex';
 
-  let html = '';
-  state.maps.forEach(m => {
-    const open = m.id === state.viewMapId;
-    const live = m.id === state.activeMapId;
-    html += `<div style="display:flex;align-items:center;background:${open ? 'var(--parchment)' : 'transparent'};border:1px solid ${open ? 'var(--gold)' : 'var(--border)'};border-radius:2px;overflow:hidden">
-      <button onclick="viewMap('${m.id}')" title="${live ? 'Players see this map' : 'Open privately to prepare'}" style="background:none;border:none;cursor:pointer;padding:0.3rem 0.75rem;font-family:var(--font-ui);font-size:0.9rem;color:${open ? 'var(--gold-text)' : 'var(--text-muted)'};white-space:nowrap">${live ? '<span style="color:var(--blood);font-size:0.75rem;font-weight:700">● LIVE </span>' : ''}${esc(m.name)}${(m.img || m.imgV) ? '' : ' <span style="opacity:0.6;font-size:0.78rem">(no image)</span>'}</button>
-    </div>`;
-  });
+  // one dropdown in book order instead of a button per map
+  let html = `<label for="map-pick" style="font-family:var(--font-ui);font-size:0.9rem;color:var(--text-muted)">Map</label>
+    <select id="map-pick" onchange="viewMap(this.value)" title="Open a map privately to prepare it" style="min-width:min(420px,60vw);max-width:100%;padding:0.35rem 0.5rem;font-family:var(--font-ui);font-size:0.95rem">${state.maps.length ? mapOptionsHTML(state.viewMapId) : '<option>No maps yet</option>'}</select>`;
   html += `<button onclick="addNewMap()" style="background:none;border:1px dashed var(--border);border-radius:2px;cursor:pointer;padding:0.3rem 0.6rem;font-family:var(--font-ui);font-size:0.9rem;color:var(--text-muted)" title="Add a new map">+ New Map</button>`;
-  bar.innerHTML = html;
+  if (bar._html !== html) { bar._html = html; bar.innerHTML = html; }   // leave an open dropdown alone
   fitMapLayout(); // the tab row can wrap and change height
 
   // Actions for the open map

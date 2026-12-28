@@ -222,8 +222,17 @@ html.desk-window #app > .top-bar { display: none; }
 .dk-mn b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dk-mn small { font-size: var(--fs-xs); color: var(--c-muted); }
 .dk-mtag { flex: none; font-size: var(--fs-xs); color: var(--c-bronze-hi); font-style: italic; }
-.dk-mapstep { padding: 4px 8px 10px 82px; font-size: var(--fs-sm); color: var(--c-muted); }
-.dk-mapstep p { margin: 0; }
+.dk-msel { display: flex; flex-direction: column; gap: 4px; margin: 10px 4px 12px; }
+.dk-msel span { font-size: var(--fs-xs); font-variant: small-caps; text-transform: lowercase; letter-spacing: .08em; color: var(--c-bronze-hi); font-weight: 600; }
+.dk-msel select { width: 100%; height: 38px; padding: 0 10px; border: 0; border-radius: var(--r-md); background: var(--c-inset); color: var(--c-text); font: inherit; box-shadow: inset 0 0 0 1px var(--c-line-2); cursor: pointer; }
+.dk-msel select optgroup { color: var(--c-bronze-hi); font-style: normal; }
+.dk-msel select option { color: var(--c-text); background: #1d1610; }
+.dk-mapcard { display: flex; flex-direction: column; gap: 8px; margin: 0 4px; }
+.dk-mapprev { display: block; width: 100%; height: clamp(90px, 18vh, 160px); border-radius: var(--r-md); background: var(--c-inset) center/cover no-repeat; box-shadow: inset 0 0 0 1px var(--c-line), 0 2px 8px rgba(0,0,0,.45); }
+.dk-mapcard .dk-mn b { white-space: normal; }
+.dk-mapcard p { margin: 0; }
+.dk-mapcard .dk-hint { font-size: var(--fs-sm); color: var(--c-muted); }
+.dk-mapcard .dk-acts { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* ---- small windows (1366x650) ---- */
 @media (max-width: 1500px) {
